@@ -1,0 +1,49 @@
+{
+  "items": [
+    {
+      "id": 3443,
+      "guid": "https://comic.example.org/?p=42",
+      "guidHash": "a3cc8b7f4b0a9dce1bb32b5e8d5a8c6e",
+      "url": "https://comic.example.org/episode-42",
+      "title": "Episode 42 &amp; more",
+      "author": "Ann Artist",
+      "pubDate": 1367270544,
+      "updatedDate": 1367270600,
+      "body": "<p><img src=\"https://comic.example.org/42.png\" title=\"The joke\"></p>",
+      "enclosureMime": "image/png",
+      "enclosureLink": "https://comic.example.org/42.png",
+      "mediaThumbnail": null,
+      "mediaDescription": null,
+      "feedId": 39,
+      "unread": true,
+      "starred": false,
+      "rtl": false,
+      "lastModified": 1367273003000000,
+      "fingerprint": "aeaae2123",
+      "contentHash": "1a2b3c"
+    },
+    {
+      "id": 3444,
+      "guid": "urn:uuid:1",
+      "guidHash": "b",
+      "url": null,
+      "title": null,
+      "author": null,
+      "pubDate": null,
+      "body": null,
+      "feedId": 40,
+      "unread": true,
+      "starred": true
+    },
+    {
+      "id": 3445,
+      "guid": "urn:uuid:2",
+      "guidHash": "c",
+      "title": "Already read",
+      "pubDate": 1367270000,
+      "feedId": 40,
+      "unread": false,
+      "starred": false
+    }
+  ]
+}

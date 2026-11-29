@@ -1,0 +1,26 @@
+{
+  // Shared build image from github.com/drehtuer/BuildContainers: the `android`
+  // toolchain (JDK 21, SDK 37.x) plus the emulator and the API 37 ATD system
+  // image for instrumented tests. CI builds with `android`, the same layers
+  // without the emulator. Renovate updates both digests together.
+  "name": "NextRss (Android)",
+  "image": "ghcr.io/drehtuer/android-emulator:latest@sha256:2335595135eb0adb9a5205edfd3dda8f6aaeb038932b42f73f230b7e483f674f",
+  "remoteUser": "builder",
+  "runArgs": ["--device=/dev/kvm"],
+  "mounts": [
+    "source=gradle-cache,target=/home/builder/.gradle,type=volume",
+    "source=android-user,target=/home/builder/.android,type=volume"
+  ],
+  // Joins the groups of /dev/kvm (and the Docker socket, if mounted), whose
+  // GIDs differ between hosts.
+  "postStartCommand": "sudo host-access",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "fwcd.kotlin",
+        "vscjava.vscode-gradle",
+        "editorconfig.editorconfig"
+      ]
+    }
+  }
+}

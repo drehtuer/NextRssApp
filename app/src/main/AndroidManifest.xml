@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+        allowBackup / dataExtractionRules: nothing is backed up or transferred, so the app password stays on the device.
+        networkSecurityConfig: HTTPS only (nextcloud-auth "HTTPS-only communication").
+    -->
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:label="NextRss"
+        android:networkSecurityConfig="@xml/network_security_config" />
+
+</manifest>
