@@ -4,53 +4,53 @@ Test-first throughout: in every "tests → implement" pair, the tests are writte
 
 ## 1. Build environment and project setup
 
-- [ ] 1.1 Install the devcontainer CLI on the host (`npm install -g @devcontainers/cli`, with the user's approval); verify `devcontainer --version` prints a version
-- [ ] 1.2 Add `.devcontainer/devcontainer.json` using `ghcr.io/drehtuer/android-emulator:latest@sha256:<digest>`, `remoteUser: builder`, `--device=/dev/kvm`, the shared `gradle-cache` and `android-user` volumes and `postStartCommand: sudo host-access`; verify `devcontainer up --workspace-folder .` starts and `devcontainer exec --workspace-folder . java -version` reports JDK 21
-- [ ] 1.3 Create the Gradle build (wrapper, Kotlin DSL, version catalog) with modules `:domain` and `:nextcloud` (Kotlin/JVM, JDK 21 toolchain), `:data` (Android library) and `:app` (Android application, `compileSdk`/`targetSdk` 37 from the image's platforms, high `minSdk`); verify `./gradlew assembleDebug` succeeds in the devcontainer
-- [ ] 1.4 Add the approved dependencies (design.md §2) to the modules they belong to, and the test stack (JUnit 5, coroutines-test, MockWebServer, Robolectric, Compose UI test, glance-appwidget-testing, work-testing, AndroidX Test); verify a trivial test in each module passes with `./gradlew test`
-- [ ] 1.5 Verify the module boundary: `:domain` and `:nextcloud` have no Android dependency on their classpath; verify `./gradlew :domain:dependencies :nextcloud:dependencies` lists no `android`/`androidx` artifacts
-- [ ] 1.6 Configure JaCoCo per module (JVM plugin for `:domain`/`:nextcloud`, `enableUnitTestCoverage` and `isIncludeNoLocationClasses` for `:data`/`:app`, exclusions limited to generated code per design.md §14) and the root task `coverageReports`; verify it writes a line- and branch-coverage XML report for each of the four modules
+- [x] 1.1 Install the devcontainer CLI on the host (`npm install -g @devcontainers/cli`, with the user's approval); verify `devcontainer --version` prints a version
+- [x] 1.2 Add `.devcontainer/devcontainer.json` using `ghcr.io/drehtuer/android-emulator:latest@sha256:<digest>`, `remoteUser: builder`, `--device=/dev/kvm`, the shared `gradle-cache` and `android-user` volumes and `postStartCommand: sudo host-access`; verify `devcontainer up --workspace-folder .` starts and `devcontainer exec --workspace-folder . java -version` reports JDK 21
+- [x] 1.3 Create the Gradle build (wrapper, Kotlin DSL, version catalog) with modules `:domain` and `:nextcloud` (Kotlin/JVM, JDK 21 toolchain), `:data` (Android library) and `:app` (Android application, `compileSdk`/`targetSdk` 37 from the image's platforms, high `minSdk`); verify `./gradlew assembleDebug` succeeds in the devcontainer
+- [x] 1.4 Add the approved dependencies (design.md §2) to the modules they belong to, and the test stack (JUnit 5, coroutines-test, MockWebServer, Robolectric, Compose UI test, glance-appwidget-testing, work-testing, AndroidX Test); verify a trivial test in each module passes with `./gradlew test`
+- [x] 1.5 Verify the module boundary: `:domain` and `:nextcloud` have no Android dependency on their classpath; verify `./gradlew :domain:dependencies :nextcloud:dependencies` lists no `android`/`androidx` artifacts
+- [x] 1.6 Configure JaCoCo per module (JVM plugin for `:domain`/`:nextcloud`, `enableUnitTestCoverage` and `isIncludeNoLocationClasses` for `:data`/`:app`, exclusions limited to generated code per design.md §14) and the root task `coverageReports`; verify it writes a line- and branch-coverage XML report for each of the four modules
 - [ ] 1.7 Add `.github/workflows/build.yml` running in `container: ghcr.io/drehtuer/android:latest@sha256:<digest>` with setup-gradle, a Robolectric cache, and `./gradlew coverageReports :app:assembleDebug :app:assembleDebugAndroidTest`; verify the workflow passes on a pull request
-- [ ] 1.8 Add the GPLv3 `LICENSE`, the license notice in the README, `network_security_config.xml` without cleartext, disabled backup, and `BuildConfig` fields for `versionName`, `versionCode` and the repository URL; verify the merged manifest and that `BuildConfig` values are readable in a unit test
-- [ ] 1.9 Add `.claude/CLAUDE.md` with the project's working rules (test-first, every public function tested, logic stays in `:domain`, Android-facing classes stay thin, exhaustive state machine tests, builds only through the devcontainer); verify it is consistent with design.md §14 and §15
-- [ ] 1.10 Add the `testFixtures` source set to `:domain` for shared fakes; verify `:data` and `:app` test source sets can use a placeholder fake
+- [x] 1.8 Add the GPLv3 `LICENSE`, the license notice in the README, `network_security_config.xml` without cleartext, disabled backup, and `BuildConfig` fields for `versionName`, `versionCode` and the repository URL; verify the merged manifest and that `BuildConfig` values are readable in a unit test
+- [x] 1.9 Add `.claude/CLAUDE.md` with the project's working rules (test-first, every public function tested, logic stays in `:domain`, Android-facing classes stay thin, exhaustive state machine tests, builds only through the devcontainer); verify it is consistent with design.md §14 and §15
+- [x] 1.10 Add the `testFixtures` source set to `:domain` for shared fakes; verify `:data` and `:app` test source sets can use a placeholder fake
 
 ## 2. Domain: content parsing (`:domain`)
 
-- [ ] 2.1 Tests → implement the `ContentBlock` model and the Jsoup-based HTML → blocks parser (paragraphs, headings, emphasis, lists, quotes, links as spans; script/style/iframe/forms dropped); verify all parser tests pass and branch coverage of the parser is complete
-- [ ] 2.2 Tests → implement URL handling: resolve relative and protocol-relative URLs against the item URL, rewrite `http://` image URLs to `https://`; verify the tests for the entry-view "HTTPS-only image loading" scenario pass
-- [ ] 2.3 Tests → implement enclosure handling (image enclosure added as Image block unless already in the body, other types as AttachmentLink); verify the tests for the entry-view "Image attachments" scenarios pass
+- [x] 2.1 Tests → implement the `ContentBlock` model and the Jsoup-based HTML → blocks parser (paragraphs, headings, emphasis, lists, quotes, links as spans; script/style/iframe/forms dropped); verify all parser tests pass and branch coverage of the parser is complete
+- [x] 2.2 Tests → implement URL handling: resolve relative and protocol-relative URLs against the item URL, rewrite `http://` image URLs to `https://`; verify the tests for the entry-view "HTTPS-only image loading" scenario pass
+- [x] 2.3 Tests → implement enclosure handling (image enclosure added as Image block unless already in the body, other types as AttachmentLink); verify the tests for the entry-view "Image attachments" scenarios pass
 - [ ] 2.4 Add fixtures of real item bodies exported from the user's Nextcloud News instance (including several webcomic feeds) and fixture tests asserting the expected blocks; verify every fixture parses without exceptions
 
 ## 3. Domain: account and login (`:domain`)
 
-- [ ] 3.1 Tests → implement server URL normalization and validation (missing scheme → `https://`, other schemes rejected); verify the tests for the nextcloud-auth "Server URL entry" scenarios pass
-- [ ] 3.2 Define the `LoginFlowService`, `CredentialStore` and `SecretCipher` interfaces and their fakes in `testFixtures`; verify the fakes compile and are usable from tests
-- [ ] 3.3 Tests → implement the login state machine (idle → initiating → waiting for browser → polling on resume → success / not finished / expired / error, plus retry and reopen) with one test per (state, event) pair; verify the exhaustive test matrix passes and no poll happens before the resume event
-- [ ] 3.4 Tests → implement the logout use case (best-effort push, revoke app password, clear credentials and stores; offline path requires confirmation and warns about unsent read-marks); verify the tests for both nextcloud-auth logout scenarios pass
-- [ ] 3.5 Tests → implement the account state model (logged out, logged in, needs reconnect) and its transition on authentication failure; verify the tests for the "Rejected credentials" scenario pass
+- [x] 3.1 Tests → implement server URL normalization and validation (missing scheme → `https://`, other schemes rejected); verify the tests for the nextcloud-auth "Server URL entry" scenarios pass
+- [x] 3.2 Define the `LoginFlowService`, `CredentialStore` and `SecretCipher` interfaces and their fakes in `testFixtures`; verify the fakes compile and are usable from tests
+- [x] 3.3 Tests → implement the login state machine (idle → initiating → waiting for browser → polling on resume → success / not finished / expired / error, plus retry and reopen) with one test per (state, event) pair; verify the exhaustive test matrix passes and no poll happens before the resume event
+- [x] 3.4 Tests → implement the logout use case (best-effort push, revoke app password, clear credentials and stores; offline path requires confirmation and warns about unsent read-marks); verify the tests for both nextcloud-auth logout scenarios pass
+- [x] 3.5 Tests → implement the account state model (logged out, logged in, needs reconnect) and its transition on authentication failure; verify the tests for the "Rejected credentials" scenario pass
 
 ## 4. Domain: sync (`:domain`)
 
-- [ ] 4.1 Define the `NewsService`, `EntryStore` and `PendingOpStore` interfaces, domain models (Feed, Item, PendingOp, SyncPlan, SyncResult) and in-memory fakes in `testFixtures`; verify the fakes pass a contract test that later also runs against the Room implementations
-- [ ] 4.2 Tests → implement the mark-read use case (item leaves the unread set, READ op queued, replacing any existing op for the item); verify the tests pass
-- [ ] 4.3 Tests → implement the push step (send queued READ ops, delete on success, keep on failure); verify tests for success, partial queue and failure
-- [ ] 4.4 Tests → implement reconciliation as a pure function producing a `SyncPlan` (new, updated, read elsewhere, purged, locally read but unconfirmed, feed renamed, feed unsubscribed); verify each feed-sync scenario has a passing test
-- [ ] 4.5 Tests → implement `SyncEngine` (push → feeds → items → plan applied via `EntryStore`; abort without fetching if push fails; error classification into connectivity / authentication / other); verify the tests for the feed-sync "Read-marks delivered first" and "Sync failure feedback" scenarios pass
-- [ ] 4.6 Tests → implement entry list ordering (`pubDate DESC, id DESC`) and the empty-title placeholder as domain rules; verify the entry-list ordering scenario test passes
+- [x] 4.1 Define the `NewsService`, `EntryStore` and `PendingOpStore` interfaces, domain models (Feed, Item, PendingOp, SyncPlan, SyncResult) and in-memory fakes in `testFixtures`; verify the fakes pass a contract test that later also runs against the Room implementations
+- [x] 4.2 Tests → implement the mark-read use case (item leaves the unread set, READ op queued, replacing any existing op for the item); verify the tests pass
+- [x] 4.3 Tests → implement the push step (send queued READ ops, delete on success, keep on failure); verify tests for success, partial queue and failure
+- [x] 4.4 Tests → implement reconciliation as a pure function producing a `SyncPlan` (new, updated, read elsewhere, purged, locally read but unconfirmed, feed renamed, feed unsubscribed); verify each feed-sync scenario has a passing test
+- [x] 4.5 Tests → implement `SyncEngine` (push → feeds → items → plan applied via `EntryStore`; abort without fetching if push fails; error classification into connectivity / authentication / other); verify the tests for the feed-sync "Read-marks delivered first" and "Sync failure feedback" scenarios pass
+- [x] 4.6 Tests → implement entry list ordering (`pubDate DESC, id DESC`) and the empty-title placeholder as domain rules; verify the entry-list ordering scenario test passes
 
 ## 5. Nextcloud client (`:nextcloud`)
 
 - [ ] 5.1 Tests → implement serializable DTOs for News API v1-3 feeds and items and Login Flow v2 responses, and their mapping to domain models; verify deserialization tests with sample JSON captured from the user's instance pass
-- [ ] 5.2 Tests → implement the OkHttp client (Basic-auth interceptor, no HTTP cache, HTTPS only) and the Retrofit `NewsService` (`GET /feeds`, `GET /items?type=3&getRead=false&batchSize=-1`, `PUT /items/read/multiple`); verify MockWebServer tests for paths, auth header and request body
-- [ ] 5.3 Tests → implement `LoginFlowService` (initiate, poll returning 200 / 404 / expired) and app password revocation (`DELETE /ocs/v2.php/core/apppassword` with `OCS-APIRequest: true`); verify MockWebServer tests for each response
-- [ ] 5.4 Tests → implement error mapping (401 → authentication, timeouts and unreachable host → connectivity, TLS failure → connectivity without retrying over HTTP, other codes → server error); verify MockWebServer tests for each case
+- [x] 5.2 Tests → implement the OkHttp client (Basic-auth interceptor, no HTTP cache, HTTPS only) and the Retrofit `NewsService` (`GET /feeds`, `GET /items?type=3&getRead=false&batchSize=-1`, `PUT /items/read/multiple`); verify MockWebServer tests for paths, auth header and request body
+- [x] 5.3 Tests → implement `LoginFlowService` (initiate, poll returning 200 / 404 / expired) and app password revocation (`DELETE /ocs/v2.php/core/apppassword` with `OCS-APIRequest: true`); verify MockWebServer tests for each response
+- [x] 5.4 Tests → implement error mapping (401 → authentication, timeouts and unreachable host → connectivity, TLS failure → connectivity without retrying over HTTP, other codes → server error); verify MockWebServer tests for each case
 
 ## 6. Persistence (`:data`)
 
-- [ ] 6.1 Tests → implement Room entities, DAOs and database (schema version 1, exported) for `feeds`, `items`, `pending_ops`; verify Robolectric in-memory tests and that the exported schema JSON is generated
-- [ ] 6.2 Tests → implement `EntryStore` and `PendingOpStore` on Room, applying a `SyncPlan` and the mark-read change each in one transaction; verify the domain contract tests from 4.1 pass against the Room implementations
-- [ ] 6.3 Tests → implement `CredentialStore` on DataStore using `SecretCipher`; verify Robolectric tests with the fake cipher for round-trip, clearing and that the stored bytes are not the plaintext password
+- [x] 6.1 Tests → implement Room entities, DAOs and database (schema version 1, exported) for `feeds`, `items`, `pending_ops`; verify Robolectric in-memory tests and that the exported schema JSON is generated
+- [x] 6.2 Tests → implement `EntryStore` and `PendingOpStore` on Room, applying a `SyncPlan` and the mark-read change each in one transaction; verify the domain contract tests from 4.1 pass against the Room implementations
+- [x] 6.3 Tests → implement `CredentialStore` on DataStore using `SecretCipher`; verify Robolectric tests with the fake cipher for round-trip, clearing and that the stored bytes are not the plaintext password
 - [ ] 6.4 Tests → implement the Android Keystore `SecretCipher` (AES-GCM key in the Keystore) as a thin adapter; verify an instrumented test on the emulator for encrypt/decrypt round-trip and key persistence
 
 ## 7. App wiring and background work (`:app`)

@@ -1,0 +1,41 @@
+{
+  "feeds": [
+    {
+      "id": 39,
+      "url": "https://comic.example.org/rss",
+      "title": "Example Comic",
+      "faviconLink": "https://comic.example.org/favicon.ico",
+      "added": 1367063790,
+      "folderId": 4,
+      "unreadCount": 9,
+      "ordering": 0,
+      "link": "https://comic.example.org/",
+      "pinned": true,
+      "updateErrorCount": 0,
+      "lastUpdateError": null
+    },
+    {
+      "id": 40,
+      "url": "https://blog.example.org/atom.xml",
+      "title": "Example Blog",
+      "faviconLink": null,
+      "added": 1367063791,
+      "folderId": null,
+      "unreadCount": 0,
+      "ordering": 0,
+      "link": "https://blog.example.org/",
+      "pinned": false,
+      "updateErrorCount": 2,
+      "lastUpdateError": "timeout"
+    },
+    {
+      "id": 41,
+      "url": "https://old.example.org/feed",
+      "title": "Old Server",
+      "added": 1367063792,
+      "folderId": 0
+    }
+  ],
+  "starredCount": 2,
+  "newestItemId": 3443
+}

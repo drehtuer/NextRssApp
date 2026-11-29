@@ -1,0 +1,54 @@
+package de.drehtuer.nextrss
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import androidx.test.core.app.ApplicationProvider
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.xmlpull.v1.XmlPullParser
+
+@RunWith(RobolectricTestRunner::class)
+class ManifestTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    /** The attributes of every element named [tag] in the XML resource [id]. */
+    private fun attributesOf(id: Int, tag: String): List<Map<String, String>> {
+        val parser = context.resources.getXml(id)
+        val found = mutableListOf<Map<String, String>>()
+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+            if (parser.eventType == XmlPullParser.START_TAG && parser.name == tag) {
+                found += (0 until parser.attributeCount).associate { parser.getAttributeName(it) to parser.getAttributeValue(it) }
+            }
+        }
+        return found
+    }
+
+    @Test
+    fun `backup is disabled so the app password never leaves the device`() {
+        assertEquals(0, context.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
+    }
+
+    @Test
+    fun `data extraction rules exclude everything from cloud backup and device transfer`() {
+        val excluded = attributesOf(R.xml.data_extraction_rules, "exclude").map { it["domain"] }
+        // Five domains, once for cloud backup and once for device transfer.
+        assertEquals(listOf("root", "file", "database", "sharedpref", "external").let { it + it }, excluded)
+    }
+
+    @Test
+    fun `network security config forbids cleartext and trusts only system CAs`() {
+        val baseConfig = attributesOf(R.xml.network_security_config, "base-config").single()
+        assertEquals("false", baseConfig["cleartextTrafficPermitted"])
+        assertEquals(listOf("system"), attributesOf(R.xml.network_security_config, "certificates").map { it["src"] })
+    }
+
+    @Test
+    fun `the app requests network access`() {
+        val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+        assertContains(info.requestedPermissions.orEmpty().toList(), android.Manifest.permission.INTERNET)
+    }
+}
