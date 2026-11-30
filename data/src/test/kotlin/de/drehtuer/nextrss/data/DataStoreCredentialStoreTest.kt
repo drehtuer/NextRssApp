@@ -13,7 +13,8 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
@@ -34,9 +35,15 @@ class DataStoreCredentialStoreTest {
         return DataStoreCredentialStore.create(file, cipher, scope)
     }
 
+    /**
+     * Ends the first store as its process ending would. DataStore releases the file only once the scope has completed,
+     * not when it is cancelled, so a store created before that fails with "multiple DataStores active for the same file".
+     */
+    private suspend fun endFirstStore() = scopes.first().coroutineContext.job.cancelAndJoin()
+
     @After
     fun cleanUp() {
-        scopes.forEach { it.cancel() }
+        runBlocking { scopes.forEach { it.coroutineContext.job.cancelAndJoin() } }
         directory.deleteRecursively()
     }
 
@@ -56,7 +63,7 @@ class DataStoreCredentialStoreTest {
     fun `credentials survive a restart (nextcloud-auth Credentials survive restart)`() = runBlocking {
         val first = store()
         first.save(credentials)
-        scopes.first().cancel()
+        endFirstStore()
         assertEquals(credentials, store().load())
     }
 
@@ -79,7 +86,7 @@ class DataStoreCredentialStoreTest {
     @Test
     fun `data that cannot be decrypted, as after the key was lost, counts as no credentials`() = runBlocking {
         store().save(credentials)
-        scopes.first().cancel()
+        endFirstStore()
         val broken = object : SecretCipher {
             override fun encrypt(plaintext: ByteArray) = plaintext
 
