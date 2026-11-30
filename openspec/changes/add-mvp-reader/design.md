@@ -32,7 +32,7 @@ Constraints that shape the approach:
 
 ### 1. Architecture: four modules, core logic on the plain JVM
 
-```
+```text
   +----------------------------------------------------------------------+
   | :app  (Android application)                                          |
   |  Compose UI, ViewModels (thin), Glance widget,                       |
@@ -72,7 +72,7 @@ Dependency injection is done by hand (an `AppContainer` on the `Application`); H
 ### 2. Library stack
 
 | Concern | Library | License |
-|---|---|---|
+| --- | --- | --- |
 | HTTP / TLS | OkHttp | Apache-2.0 |
 | REST client | Retrofit + kotlinx.serialization converter | Apache-2.0 |
 | JSON | kotlinx.serialization | Apache-2.0 |
@@ -89,7 +89,7 @@ All distributed libraries are compatible with GPLv3. Approved by the user during
 
 ### 3. Login: Nextcloud Login Flow v2, polled on resume
 
-```
+```text
   User enters URL --> normalize (add https://, reject http://)
         |
         v
@@ -138,7 +138,7 @@ Logout: flush `pending_ops` (best effort) → `DELETE /ocs/v2.php/core/apppasswo
 
 ### 6. Data model (Room)
 
-```
+```text
   feeds                      items                          pending_ops
   -----------------          ---------------------------    ------------------
   id        PK (server)      id          PK (server)        itemId   PK
@@ -163,7 +163,7 @@ Logout: flush `pending_ops` (best effort) → `DELETE /ocs/v2.php/core/apppasswo
 
 ### 7. Sync: push queue, then replace the unread set
 
-```
+```text
   SyncWorker (unique work "sync", policy KEEP)
     1. PUSH   pending_ops(READ) --> PUT /items/read/multiple {"itemIds":[...]}
               on 2xx: delete those pending_ops rows
@@ -192,7 +192,7 @@ Pushing first (step 1) guarantees that the item list fetched in step 3 already r
 
 ### 8. Content rendering: Jsoup → content blocks → Compose
 
-```
+```text
   item.body (HTML)
         |
         v  Jsoup parse + Safelist (drop script/style/iframe/forms)
@@ -235,7 +235,7 @@ Phase 3 replaces "no disk cache" with an app-managed image store keyed by item i
 
 ### 11. App structure and navigation
 
-```
+```text
   MainActivity (single activity, Navigation Compose)
      |
      +-- Login       (start destination when no account)
@@ -261,7 +261,7 @@ The app uses edge-to-edge layout with insets applied; content keeps side padding
 All phases are listed so the design can be made coherent up front. Only phase 1 is implemented in this change.
 
 | Phase | Surface | Elements and states |
-|---|---|---|
+| --- | --- | --- |
 | 1 | App icon | launcher icon, widget preview image |
 | 1 | Login | server URL field, connect button; "waiting for browser" with check again / reopen browser; errors: not HTTPS, not a Nextcloud server, expired, connection failed |
 | 1 | Entry list | top bar with settings action; rows (entry title, feed title); pull-to-refresh indicator; empty state; sync error message; "reconnect account" prompt |
@@ -285,7 +285,7 @@ Until the design is delivered, phase 1 screens are built with plain Material 3 d
 
 Implementation is test-first: for each unit of work, the tests are written from the spec scenarios first, seen failing, and then the code is written until they pass. Line and branch coverage are measured with JaCoCo and later analysed by SonarCloud, so coverage must be high in both.
 
-```
+```text
   layer          runs in                         counted for coverage   covers
   -------------  ------------------------------  --------------------   --------------------------
   JVM unit       android container               yes (JaCoCo XML)       :domain logic, parser, sync

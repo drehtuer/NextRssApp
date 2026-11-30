@@ -12,6 +12,16 @@ the **Google Pixel 10a** on Android 17. See [README.md](../README.md); the desig
 - Android-facing classes (ViewModels, workers, DAOs, Glance callbacks, the Keystore adapter) stay thin: they translate
   between Android APIs and `:domain` and contain no decisions of their own.
 
+## Documentation
+
+- The documentation is in [doc/](../doc/) and every document is linked from [README.md](../README.md).
+- Code and documentation change together: a change that alters behaviour, a state machine, a screen transition, a
+  request or the database schema updates the matching document in the same commit.
+- The documents describe the code as it is. When they disagree, fix the document; `openspec/` holds the plan.
+- Markdown is linted with markdownlint-cli2 (rules in `.markdownlint.yaml`, relaxed for OpenSpec's format in
+  `openspec/.markdownlint.yaml`). CI runs it in `.github/workflows/markdown.yml`; run it before pushing:
+  `devcontainer exec --workspace-folder . npx markdownlint-cli2@0.24.2`.
+
 ## Testing
 
 - Test-first: write the tests from the spec scenarios, see them fail, then implement until they pass.

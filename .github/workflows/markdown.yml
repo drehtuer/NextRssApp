@@ -1,0 +1,29 @@
+# Lints all Markdown files with markdownlint-cli2. Which files: .markdownlint-cli2.yaml; the rules: .markdownlint.yaml
+# and openspec/.markdownlint.yaml. A failure is reproduced locally, with the version the action bundles, with:
+#   devcontainer exec --workspace-folder . npx markdownlint-cli2@0.24.2
+name: Markdown
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: markdown-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
+        with:
+          globs: "**/*.md"

@@ -2,6 +2,8 @@
 
 Test-first throughout: in every "tests → implement" pair, the tests are written from the spec scenarios first and seen failing before the implementation is written. All Gradle commands run in the devcontainer via `devcontainer exec --workspace-folder . ./gradlew …` (design.md §15).
 
+The documentation in `doc/` (linked from the README) is kept in sync with the code: a task that changes behaviour, a state machine, a screen transition, a request or the database schema updates the matching document in the same change.
+
 ## 1. Build environment and project setup
 
 - [x] 1.1 Install the devcontainer CLI on the host (`npm install -g @devcontainers/cli`, with the user's approval); verify `devcontainer --version` prints a version

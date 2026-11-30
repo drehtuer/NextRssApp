@@ -1,0 +1,10 @@
+# OpenSpec's artifact format differs from the rest of the repository's Markdown:
+# - a requirement's text sits directly under its "### Requirement:" heading, a scenario's list directly under its
+#   "#### Scenario:" heading, so blank lines around headings and lists are not required;
+# - paragraphs and tasks are one line each; `openspec instructions apply` reads every task as a single checkbox line,
+#   so lines are not wrapped.
+extends: ../.markdownlint.yaml
+
+MD013: false
+MD022: false
+MD032: false
