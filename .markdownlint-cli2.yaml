@@ -1,0 +1,8 @@
+# Which Markdown files are linted. The rules are in .markdownlint.yaml (and openspec/.markdownlint.yaml).
+# Run locally: devcontainer exec --workspace-folder . npx markdownlint-cli2@0.24.2
+# CI: .github/workflows/markdown.yml
+globs:
+  - "**/*.md"
+ignores:
+  - "**/build/**"
+  - "**/node_modules/**"

@@ -13,7 +13,7 @@ the code disagree, the code is right and this document has to be fixed.
 
 ## Modules
 
-```
+```text
   :app        Android application: Compose screens, ViewModels, Glance widget, WorkManager workers, AppContainer
    |   \
    |    \--> :nextcloud   Kotlin/JVM: Retrofit/OkHttp client for News API v1-3 and Login Flow v2
@@ -25,7 +25,7 @@ the code disagree, the code is right and this document has to be fixed.
 ```
 
 | Module | Kind | Contains | Depends on |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `:domain` | Kotlin/JVM | Login state machine, account state, sync engine and reconciliation, mark-read, open-entry and logout use cases, HTML → content blocks, entry list and widget state, interfaces (`EntryStore`, `PendingOpStore`, `CredentialStore`, `SecretCipher`, `NewsService`, `LoginFlowService`, `ReadMarkDelivery`, `LocalData`) | Jsoup, kotlinx.coroutines |
 | `:nextcloud` | Kotlin/JVM | `NewsService` and `LoginFlowService` over HTTPS, error mapping | `:domain`, OkHttp, Retrofit, kotlinx.serialization |
 | `:data` | Android library | `RoomLocalStore` (`EntryStore`, `PendingOpStore`, `LocalData`), `DataStoreCredentialStore`, `KeystoreSecretCipher` | `:domain`, Room, DataStore |
@@ -44,7 +44,7 @@ The app's behaviour is driven by six state machines. Each one has a defined stat
 not handle are ignored and leave the state unchanged.
 
 | State machine | Defined in | States |
-|---|---|---|
+| --- | --- | --- |
 | [Account](#account) | `:domain` `Account` | `Loading`, `LoggedOut`, `LoggedIn`, `NeedsReconnect` |
 | [Login](#login) | `:domain` `LoginStateMachine` | `EnteringUrl`, `Initiating`, `WaitingForBrowser`, `Polling`, `Expired`, `LoggedIn` |
 | [Sync status](#sync-status) | `:domain` `SyncStatus`, mapped in `:app` `SyncController` | `Idle`, `Running`, `Failed(error)` |
@@ -70,7 +70,7 @@ stateDiagram-v2
 ```
 
 | State \ input | `load()` | `loggedIn(c)` | `authenticationFailed()` | `loggedOut()` |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `Loading` | `LoggedIn` or `LoggedOut` | `LoggedIn` | ignored | `LoggedOut` |
 | `LoggedOut` | `LoggedIn` or `LoggedOut` | `LoggedIn` | ignored | `LoggedOut` |
 | `LoggedIn` | `LoggedIn` or `LoggedOut` | `LoggedIn` (new credentials) | `NeedsReconnect` | `LoggedOut` |
@@ -110,7 +110,7 @@ Every (state, event) pair, as `LoginStateMachineTest` checks them. "—" means t
 screen stay as they are and no effect runs.
 
 | State \ event | `UrlChanged` | `Submit` | `InitiateSucceeded` | `InitiateFailed` | `Resumed` | `CheckAgain` | `ReopenBrowser` | `PollFinished` | `StartOver` |
-|---|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `EnteringUrl` | `EnteringUrl(text)`, error cleared | valid: `Initiating` + Initiate; invalid: `EnteringUrl` + URL error | — | — | — | — | — | — | — |
 | `Initiating` | — | — | `WaitingForBrowser` + OpenBrowser | `EnteringUrl(server)` + NotNextcloud or Unreachable error | — | — | — | — | — |
 | `WaitingForBrowser` | — | — | — | — | `Polling` + Poll, or `Expired` | `Polling` + Poll, or `Expired` | same state + OpenBrowser, or `Expired` | — | `EnteringUrl(server)` |
@@ -135,7 +135,7 @@ Process death: `LoginStateSaver` keeps the state in the ViewModel's `SavedStateH
 `LoginState.restored()` returns, which falls back to the step before a request that was in flight:
 
 | Saved state | Restored as |
-|---|---|
+| --- | --- |
 | `EnteringUrl(input, error)` | `EnteringUrl(input)` (error dropped) |
 | `Initiating(server)` | `EnteringUrl(server)` |
 | `WaitingForBrowser(...)` | `WaitingForBrowser(...)` without error |
@@ -149,7 +149,7 @@ The status of the latest sync. `SyncController` derives it from the `WorkInfo` o
 entry list and the widget show the same sync wherever it was started.
 
 | `WorkInfo` of `"sync"` | `SyncStatus` |
-|---|---|
+| --- | --- |
 | none (never synced, or pruned) | `Idle` |
 | `ENQUEUED`, `BLOCKED`, `RUNNING` | `Running` |
 | `SUCCEEDED`, `CANCELLED` | `Idle` |
@@ -158,7 +158,7 @@ entry list and the widget show the same sync wherever it was started.
 What the user is told (`syncProblem()` in `:domain`):
 
 | Account | Sync status | Problem |
-|---|---|---|
+| --- | --- | --- |
 | `NeedsReconnect` | any | `RECONNECT` |
 | `LoggedIn` | `Failed(Connectivity)` | `UNREACHABLE` |
 | `LoggedIn` | `Failed(Authentication)` | `RECONNECT` |
@@ -209,7 +209,7 @@ navigation shows the login.
 `widgetState()` in `:domain` derives the widget's state from the account, the unread entries and the sync status.
 
 | Account | Widget state | Shown |
-|---|---|---|
+| --- | --- | --- |
 | `Loading` | `Loading` | header only |
 | `LoggedOut` | `LoggedOut` | "No Nextcloud account is connected. Tap to log in." |
 | `LoggedIn`, `NeedsReconnect` | `Entries(entries, refreshing, failed)` | up to 50 entries, or "Nothing unread"; refresh button, progress while `Running`, error icon while a problem is reported |
@@ -249,7 +249,7 @@ stateDiagram-v2
 Every input each screen accepts and where it leads. "Stack" is the back stack afterwards, bottom first.
 
 | From | Input | To | Stack | Notes |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | (start) | account `LoggedOut` | Login | Login | |
 | (start) | account `LoggedIn` or `NeedsReconnect` | Entry list | EntryList | |
 | Login | Connect, valid URL | Login (`Initiating`) → browser | unchanged | see [login](#login) |
@@ -298,7 +298,7 @@ defined target:
 Edge cases found while checking, with their current behaviour:
 
 | Case | Behaviour | Defined? |
-|---|---|---|
+| --- | --- | --- |
 | Process killed while an entry is open, then restored | The entry was deleted when it was marked read, so the restored entry view is `Missing`: the app shows the entry list and "This entry is no longer available". | Defined, but the message is misleading. |
 | Reading the stored account fails (I/O error in DataStore) | The exception is not caught; the app crashes instead of staying blank. | Defined (crash), not handled. |
 | Logout while the account is `NeedsReconnect` and read-marks are queued | Delivering them fails with `401`, so the offline dialog appears and says the server cannot be reached, although it rejected the login. | Defined, wrong wording. |
@@ -310,7 +310,7 @@ Edge cases found while checking, with their current behaviour:
 **Sync** (unique work `"sync"`, policy `KEEP`; started by pull-to-refresh, the widget's refresh button and once after
 login):
 
-```
+```text
 SyncWorker -> AppContainer.sync()          waits until the account is loaded
   -> SyncEngine.sync()
        1. deliver queued read-marks        failure: stop, keep everything
@@ -324,7 +324,7 @@ SyncWorker -> AppContainer.sync()          waits until the account is loaded
 
 **Opening an entry:**
 
-```
+```text
 EntryViewModel -> OpenEntry(itemId)
   -> EntryStore.entry(itemId)              null: Missing
   -> EntryContent.blocks(body, url, enclosure)

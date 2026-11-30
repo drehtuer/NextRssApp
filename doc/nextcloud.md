@@ -4,7 +4,7 @@ The module `:nextcloud` is the app's only connection to the Nextcloud instance. 
 implements two interfaces of `:domain`:
 
 | Interface (`:domain`) | Implementation | Protocol |
-|---|---|---|
+| --- | --- | --- |
 | `LoginFlowService` | `NextcloudLoginFlowService` | [Login Flow v2](https://docs.nextcloud.com/server/latest/developer_manual/client_apis/LoginFlow/) and app password revocation |
 | `NewsService` | `NextcloudNewsService` | [News API v1-3](https://nextcloud.github.io/news/api/api-v1-3/) |
 
@@ -21,7 +21,7 @@ Sources: `nextcloud/src/main/kotlin/de/drehtuer/nextrss/nextcloud/Nextcloud.kt` 
 `NextcloudHttp.client()` builds the one OkHttp client the app uses, for Nextcloud and for content images.
 
 | Setting | Value | Why |
-|---|---|---|
+| --- | --- | --- |
 | HTTP cache | none | Nothing from the server is stored on disk. |
 | Plain HTTP | refused by a network interceptor | Every request, including every redirect, must be HTTPS. A plain-HTTP request fails with an `IOException` before anything is sent. |
 | HTTPS → HTTP redirects | not followed (`followSslRedirects(false)`) | A downgrade is returned as it is, not followed. |
@@ -44,7 +44,7 @@ All requests except the login initiation go through one function, `request()`, w
 `ServiceError` of `:domain`:
 
 | Failure | `ServiceError` |
-|---|---|
+| --- | --- |
 | HTTP `401` | `Authentication` |
 | any other non-2xx status | `Server(status)` |
 | JSON that cannot be read | `Server(null)` |
@@ -91,7 +91,7 @@ Response (`LoginFlowResponse`):
 ```
 
 | Outcome | `InitiateResult` |
-|---|---|
+| --- | --- |
 | 2xx with readable JSON | `Started(LoginFlowStart(loginUrl, pollEndpoint, pollToken))` |
 | non-2xx status, or JSON that is not a Login Flow answer | `Failed(NotNextcloud)`: "This server does not answer like a Nextcloud server" |
 | `IOException` | `Failed(Unreachable(Connectivity))` |
@@ -102,7 +102,7 @@ Response (`LoginFlowResponse`):
 foreground or the user taps "Check again".
 
 | Response | `PollResult` |
-|---|---|
+| --- | --- |
 | `200` with `{"server": …, "loginName": …, "appPassword": …}` | `Granted(Credentials(server, loginName, appPassword))` |
 | `404` | `NotYet`: not granted yet. Nextcloud answers the same for an expired flow; the state machine tells them apart by the flow's age (20 minutes). |
 | `200` without body, or a `server` that is not an HTTPS URL | `Failed(Server(null))` |
@@ -156,7 +156,7 @@ The same delivery runs on its own after an entry is opened (work `"push-reads"`,
 `GET /feeds`. Fields used (`FeedDto`); all others are ignored:
 
 | JSON | Domain `Feed` | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `id` | `id` | required |
 | `title` | `title` | required |
 | `url` | `url` | required |
@@ -169,7 +169,7 @@ The same delivery runs on its own after an entry is opened (work `"push-reads"`,
 used (`ItemDto`):
 
 | JSON | Domain `Item` | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `id`, `feedId` | `id`, `feedId` | required |
 | `title`, `author`, `url`, `body` | same | optional; the title is turned into plain text during reconciliation |
 | `pubDate` | `pubDate` | seconds since the epoch, `0` if missing |

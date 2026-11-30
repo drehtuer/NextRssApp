@@ -4,8 +4,8 @@ The local copy of feeds and unread entries, and the queue of read-marks for the 
 in `:data`. The database only persists what `:domain` decided; it makes no decisions of its own (see
 [Architecture](architecture.md#modules)).
 
-| | |
-|---|---|
+| Property | Value |
+| --- | --- |
 | Class | `NextRssDatabase` (`data/src/main/kotlin/de/drehtuer/nextrss/data/NextRssDatabase.kt`) |
 | File | `nextrss.db` in the app's database directory; excluded from backup |
 | Schema version | 1 |
@@ -52,7 +52,7 @@ erDiagram
 The feeds subscribed in Nextcloud News. Feeds are managed in Nextcloud, never in the app.
 
 | Column | Type | Null | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `id` | INTEGER | no | server id, primary key |
 | `title` | TEXT | no | shown as the entry's source |
 | `url` | TEXT | no | the feed's address |
@@ -64,7 +64,7 @@ The feeds subscribed in Nextcloud News. Feeds are managed in Nextcloud, never in
 The unread entries.
 
 | Column | Type | Null | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `id` | INTEGER | no | server id, primary key |
 | `feedId` | INTEGER | no | `feeds.id`; deleting the feed deletes its items |
 | `title` | TEXT | yes | plain text (markup removed, entities decoded); `null` shows the "(untitled)" placeholder |
@@ -85,7 +85,7 @@ Changes made on the device that the server has not confirmed yet. There is no fo
 is deleted from `items` the moment it is marked read, while its op waits for delivery.
 
 | Column | Type | Null | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `itemId` | INTEGER | no | the item's server id, primary key: one op per item |
 | `op` | TEXT | no | `READ` (the only op so far) |
 | `createdAt` | INTEGER | no | seconds since the epoch |
@@ -97,7 +97,7 @@ One row per item means that a later op replaces an earlier one. A future `UNREAD
 All queries are in `EntryDao`.
 
 | Query | SQL (shortened) | Used for |
-|---|---|---|
+| --- | --- | --- |
 | `unreadEntries()` | `SELECT items.id, items.title, feeds.title, items.pubDate FROM items JOIN feeds … WHERE items.unread = 1 ORDER BY items.pubDate DESC, items.id DESC` | the entry list and the widget, as a `Flow` that emits on every change |
 | `entry(itemId)` | `SELECT items.*, feeds.title FROM items JOIN feeds … WHERE items.id = :itemId` | opening an entry |
 | `feedIds()`, `itemIds()` | `SELECT id FROM feeds` / `items` | reconciliation |
@@ -112,7 +112,7 @@ the same publish date keep their order across refreshes.
 Every change goes through `RoomLocalStore`, and each method is one transaction.
 
 | Method | Steps | Called by |
-|---|---|---|
+| --- | --- | --- |
 | `apply(plan)` | 1. delete `plan.feedIdsToDelete` (their items go with them); 2. delete `plan.itemIdsToDelete`; 3. upsert `plan.feedsToUpsert`; 4. upsert `plan.itemsToUpsert` | each successful sync |
 | `markRead(itemId, at)` | delete the item if it is unread; if one was deleted, upsert `pending_ops(itemId, READ, at)`. Returns whether an item was deleted. | opening an entry |
 | `remove(ops)` | delete each op matching all of `itemId`, `op` and `createdAt` | after the server confirmed the ops |

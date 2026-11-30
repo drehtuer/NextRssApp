@@ -6,7 +6,7 @@ translate between Android APIs and `:domain` and make no decisions of their own 
 [Architecture](architecture.md#modules)).
 
 | Module | Classes | Covered here |
-|---|---|---|
+| --- | --- | --- |
 | `:data` | `RoomLocalStore`, `NextRssDatabase` | [Database](database.md) |
 | `:data` | `DataStoreCredentialStore`, `KeystoreSecretCipher` | [Credential storage](#credential-storage) |
 | `:app` | `AppContainer`, `NextRssApplication` | [Wiring](#wiring) |
@@ -20,7 +20,7 @@ translate between Android APIs and `:domain` and make no decisions of their own 
 from any `Context` through the extension `context.container`.
 
 | Property | Type | Built from |
-|---|---|---|
+| --- | --- | --- |
 | `account` | `Account` (`:domain`) | credential store |
 | `localStore` | `RoomLocalStore` (`:data`) | database |
 | `newsService` | `NewsService` (`:nextcloud`) | HTTP client, credentials of the current account |
@@ -37,7 +37,7 @@ from any `Context` through the extension `context.container`.
 The real container (`AppContainer.create`) uses:
 
 | Dependency | Value |
-|---|---|
+| --- | --- |
 | Coroutine scope | `SupervisorJob() + Dispatchers.IO`, lives as long as the process |
 | Database | `NextRssDatabase.create(context)`, file `nextrss.db` |
 | Credential store | `DataStoreCredentialStore` on `noBackupFilesDir/account.bin` with `KeystoreSecretCipher` |
@@ -59,7 +59,7 @@ setup.
 ## Manifest and platform settings
 
 | Setting | Value | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | Permissions | `INTERNET` only | |
 | `allowBackup` / `dataExtractionRules` | `false` / everything excluded from cloud backup and device transfer | The encrypted app password never leaves the device. |
 | `networkSecurityConfig` | no cleartext, system CAs only | HTTPS only, enforced by the platform as well as by the [HTTP client](nextcloud.md#http-client). |
@@ -73,7 +73,7 @@ setup.
 The server URL, login name and app password are stored in one encrypted file.
 
 | Part | Implementation |
-|---|---|
+| --- | --- |
 | File | `noBackupFilesDir/account.bin`, managed by DataStore (`DataStore<ByteArray>`) |
 | Content | the encrypted credentials; an empty file means no credentials |
 | Plaintext format | `DataOutputStream.writeUTF` of server URL, login name and app password, in this order |
@@ -93,14 +93,14 @@ The server URL, login name and app password are stored in one encrypted file.
 There is no scheduled or periodic work. Two kinds of one-off work exist, both unique by name:
 
 | Work | Started by | Policy | Constraint | Expedited |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `"sync"` (`SyncWorker`) | pull-to-refresh, widget refresh button, once after login | `KEEP`: a request while a sync is queued or running joins it | none: a sync without network fails at once and says so | yes, falls back to normal work when out of quota |
 | `"push-reads"` (`PushReadsWorker`) | each entry marked read | `APPEND_OR_REPLACE` | network connected | yes, with the same fallback |
 
 Worker results:
 
 | Worker | Domain result | WorkManager result |
-|---|---|---|
+| --- | --- | --- |
 | `SyncWorker` | `SyncResult.Success` | `success()` |
 | `SyncWorker` | `SyncResult.Failure(error)` | `failure()` with output data `error` = `connectivity`, `authentication` or `server` (plus `status` for a server error); a sync is not retried, the user decides |
 | `PushReadsWorker` | delivered | `success()` |
@@ -120,7 +120,7 @@ calls it, so a new account starts without the old one's failure.
 transitions are listed in [Architecture](architecture.md#screens-and-transitions).
 
 | Route | Screen | ViewModel | ViewModel's job |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `LoginRoute(serverUrl?)` | `LoginScreen` | `LoginViewModel` | runs `:domain`'s `LoginController`, keeps the state in `SavedStateHandle` (`LoginStateSaver`) |
 | `EntriesRoute` | `EntryListScreen` | `EntryListViewModel` | exposes `container.entryListState`; refresh = `syncController.requestSync()` |
 | `EntryRoute(itemId)` | `EntryScreen` | `EntryViewModel` | runs `OpenEntry` once, on `Dispatchers.Default` |
@@ -186,7 +186,7 @@ A Glance app widget (`NextRssWidget`, receiver `NextRssWidgetReceiver`).
 ## Tests
 
 | Layer | Where | What |
-|---|---|---|
+| --- | --- | --- |
 | Robolectric | `app/src/test`, `data/src/test` | container, workers, sync controller, every screen state, ViewModels, navigation, widget content and actions, Room store, credential store |
 | Instrumented (API 37 emulator) | `data/src/androidTest`, `app/src/androidTest` | Keystore cipher, the widget's deep link with the real database and Keystore |
 | On device (Pixel 10a) | manual | browser login handoff, widget on the launcher, end-to-end sync (tasks.md 11.3–11.5) |
