@@ -84,4 +84,16 @@ class AccountTest {
         account.loggedOut()
         assertEquals(null, account.state.value.serverUrl)
     }
+
+    @Test
+    fun `requests use the credentials of the account, also while the server rejects them`() = runTest {
+        val account = Account(FakeCredentialStore(credentials))
+        assertEquals(null, account.state.value.credentials)
+        account.load()
+        assertEquals(credentials, account.state.value.credentials)
+        account.authenticationFailed()
+        assertEquals(credentials, account.state.value.credentials)
+        account.loggedOut()
+        assertEquals(null, account.state.value.credentials)
+    }
 }

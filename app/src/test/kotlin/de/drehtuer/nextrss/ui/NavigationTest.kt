@@ -1,0 +1,223 @@
+package de.drehtuer.nextrss.ui
+
+import android.content.Context
+import android.content.Intent
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
+import androidx.test.espresso.Espresso
+import de.drehtuer.nextrss.R
+import de.drehtuer.nextrss.TestApplication
+import de.drehtuer.nextrss.awaitValue
+import de.drehtuer.nextrss.domain.account.AccountState
+import de.drehtuer.nextrss.domain.entry.SyncPlan
+import de.drehtuer.nextrss.domain.entry.TestData.feed
+import de.drehtuer.nextrss.domain.entry.TestData.item
+import de.drehtuer.nextrss.domain.login.PollResult
+import de.drehtuer.nextrss.domain.service.ServiceError
+import kotlin.test.assertEquals
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+
+/** MainActivity and its navigation (design.md §11). */
+@RunWith(RobolectricTestRunner::class)
+class NavigationTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val app = TestApplication.current
+    private val container = app.container
+    private var scenario: ActivityScenario<MainActivity>? = null
+
+    @After
+    fun close() {
+        scenario?.close()
+    }
+
+    private fun string(id: Int) = context.getString(id)
+
+    private fun waitFor(text: String) = compose.waitUntil(timeoutMillis = 5_000) {
+        compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun waitUntilGone(text: String) = compose.waitUntil(timeoutMillis = 5_000) {
+        compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
+    }
+
+    private fun loggedInWith(vararg titles: String) = runBlocking {
+        container.account.state.first { it != AccountState.Loading }
+        container.account.loggedIn(TestApplication.CREDENTIALS)
+        val items = titles.mapIndexed { i, title -> item(10L + i, 1, title = title, pubDate = 1_000L - i) }
+        container.localStore.apply(SyncPlan(listOf(feed(1, "Example Comic")), itemsToUpsert = items))
+    }
+
+    private fun launch(intent: Intent = Intent(context, MainActivity::class.java)) {
+        scenario = ActivityScenario.launch(intent)
+    }
+
+    @Test
+    fun `without an account the app starts at the login`() {
+        launch()
+        waitFor(string(R.string.login_title))
+    }
+
+    @Test
+    fun `with an account the app starts at the entry list (Credentials survive restart)`() {
+        loggedInWith("Episode 42")
+        launch()
+        waitFor("Episode 42")
+    }
+
+    @Test
+    fun `an opened entry is gone from the list when going back (Returning from a read entry)`() {
+        loggedInWith("Episode 42", "Episode 41")
+        launch()
+        waitFor("Episode 42")
+
+        compose.onNodeWithText("Episode 42").performClick()
+        waitFor("Example Comic")
+        compose.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+
+        waitFor("Episode 41")
+        waitUntilGone("Episode 42")
+    }
+
+    @Test
+    fun `system back from an entry leads to the list too`() {
+        loggedInWith("Episode 42", "Episode 41")
+        launch()
+        waitFor("Episode 42")
+        compose.onNodeWithText("Episode 42").performClick()
+        waitFor("Example Comic")
+
+        Espresso.pressBack()
+
+        waitFor("Episode 41")
+    }
+
+    @Test
+    fun `settings and licenses are reached from the list and left with back (Open settings)`() {
+        loggedInWith("Episode 42")
+        launch()
+        waitFor("Episode 42")
+
+        compose.onNodeWithContentDescription(string(R.string.settings_title)).performClick()
+        waitFor(TestApplication.CREDENTIALS.serverUrl)
+        compose.onNodeWithText(string(R.string.settings_licenses)).performScrollTo().performClick()
+        waitFor(string(R.string.licenses_third_party))
+        compose.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        waitFor(TestApplication.CREDENTIALS.serverUrl)
+        compose.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        waitFor("Episode 42")
+    }
+
+    @Test
+    fun `an entry tapped in the widget opens on top of the list and is marked read (Tap entry in widget)`() {
+        loggedInWith("Episode 42", "Episode 41")
+        launch(EntryIntents.open(context, 10))
+
+        waitFor("Example Comic")
+        compose.onNodeWithText("Episode 42").assertExists()
+        compose.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+
+        waitFor("Episode 41")
+        waitUntilGone("Episode 42")
+        assertEquals(listOf(10L), runBlocking { container.localStore.pendingItemIds().toList() })
+    }
+
+    @Test
+    fun `an entry tapped in the widget while the app is open opens too`() {
+        loggedInWith("Episode 42", "Episode 41")
+        // Robolectric's controller delivers the new intent as the system does: paused, new intent, resumed.
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            waitFor("Episode 42")
+
+            controller.newIntent(EntryIntents.open(context, 11))
+
+            waitFor("Example Comic")
+            compose.onNodeWithText("Episode 41").assertExists()
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun `a widget entry that is gone opens the list with a message (Entry no longer available)`() {
+        loggedInWith("Episode 42")
+        launch(EntryIntents.open(context, 99))
+
+        waitFor(string(R.string.entry_missing))
+        compose.onNodeWithText("Episode 42").assertExists()
+    }
+
+    @Test
+    fun `a widget tap without an account opens the login (Not logged in)`() {
+        launch(EntryIntents.open(context, 10))
+        waitFor(string(R.string.login_title))
+    }
+
+    @Test
+    fun `after a completed login the entry list is shown (Login completed in browser)`() {
+        launch()
+        waitFor(string(R.string.login_title))
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("cloud.example.org")
+        compose.onNodeWithText(string(R.string.login_connect)).performClick()
+        waitFor(string(R.string.login_waiting))
+        val browser = shadowOf(app).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, browser.action)
+        assertEquals(de.drehtuer.nextrss.domain.login.FakeLoginFlowService.START.loginUrl, browser.dataString)
+
+        app.loginService.pollResults.addLast(PollResult.Granted(TestApplication.CREDENTIALS))
+        scenario!!.moveToState(Lifecycle.State.STARTED)
+        scenario!!.moveToState(Lifecycle.State.RESUMED)
+
+        waitFor(string(R.string.entries_empty))
+        assertEquals(AccountState.LoggedIn(TestApplication.CREDENTIALS), container.account.state.value)
+    }
+
+    @Test
+    fun `logging out returns to the login (User logs out while online)`() {
+        loggedInWith("Episode 42")
+        launch()
+        waitFor("Episode 42")
+        compose.onNodeWithContentDescription(string(R.string.settings_title)).performClick()
+        compose.onNodeWithText(string(R.string.settings_logout)).performClick()
+        compose.onNode(hasText(string(R.string.settings_logout_confirm)) and hasAnyAncestor(isDialog())).performClick()
+
+        waitFor(string(R.string.login_title))
+        awaitValue(container.account.state) { it == AccountState.LoggedOut }
+    }
+
+    @Test
+    fun `rejected credentials lead to a login for the same server (App password revoked)`() {
+        loggedInWith("Episode 42")
+        app.server.failure = ServiceError.Authentication
+        launch()
+        waitFor("Episode 42")
+        runBlocking { container.sync() }
+
+        waitFor(string(R.string.entries_reconnect))
+        compose.onNodeWithText(string(R.string.entries_reconnect)).performClick()
+
+        waitFor(string(R.string.login_title))
+        compose.onNodeWithText(TestApplication.CREDENTIALS.serverUrl).assertExists()
+    }
+}

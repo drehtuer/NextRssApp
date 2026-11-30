@@ -51,27 +51,27 @@ Test-first throughout: in every "tests → implement" pair, the tests are writte
 - [x] 6.1 Tests → implement Room entities, DAOs and database (schema version 1, exported) for `feeds`, `items`, `pending_ops`; verify Robolectric in-memory tests and that the exported schema JSON is generated
 - [x] 6.2 Tests → implement `EntryStore` and `PendingOpStore` on Room, applying a `SyncPlan` and the mark-read change each in one transaction; verify the domain contract tests from 4.1 pass against the Room implementations
 - [x] 6.3 Tests → implement `CredentialStore` on DataStore using `SecretCipher`; verify Robolectric tests with the fake cipher for round-trip, clearing and that the stored bytes are not the plaintext password
-- [ ] 6.4 Tests → implement the Android Keystore `SecretCipher` (AES-GCM key in the Keystore) as a thin adapter; verify an instrumented test on the emulator for encrypt/decrypt round-trip and key persistence
+- [x] 6.4 Tests → implement the Android Keystore `SecretCipher` (AES-GCM key in the Keystore) as a thin adapter; verify an instrumented test on the emulator for encrypt/decrypt round-trip and key persistence
 
 ## 7. App wiring and background work (`:app`)
 
-- [ ] 7.1 Implement `AppContainer` wiring `:domain`, `:nextcloud` and `:data`; verify a Robolectric test that the container builds all use cases
-- [ ] 7.2 Tests → implement `SyncWorker` (calls `SyncEngine`, maps the result to success/failure) enqueued as unique work `"sync"` with `KEEP`, and `PushReadsWorker` as unique work `"push-reads"` with a network constraint; verify work-testing tests that a second sync request does not start a second sync and that push-reads waits for the network constraint
-- [ ] 7.3 Tests → implement `SyncController` exposing sync progress and last error from `WorkInfo`, and triggering the initial sync after login; verify tests that the app and widget observers see the same state
+- [x] 7.1 Implement `AppContainer` wiring `:domain`, `:nextcloud` and `:data`; verify a Robolectric test that the container builds all use cases
+- [x] 7.2 Tests → implement `SyncWorker` (calls `SyncEngine`, maps the result to success/failure) enqueued as unique work `"sync"` with `KEEP`, and `PushReadsWorker` as unique work `"push-reads"` with a network constraint; verify work-testing tests that a second sync request does not start a second sync and that push-reads waits for the network constraint
+- [x] 7.3 Tests → implement `SyncController` exposing sync progress and last error from `WorkInfo`, and triggering the initial sync after login; verify tests that the app and widget observers see the same state
 
 ## 8. App UI with Material 3 defaults (`:app`)
 
-- [ ] 8.1 Tests → implement `MainActivity` (edge-to-edge) and navigation (Login, EntryList, EntryView/{itemId}, Settings, Licenses; start destination by account state; deep link into EntryView with EntryList below); verify Robolectric navigation tests and an instrumented deep-link test on the emulator
+- [x] 8.1 Tests → implement `MainActivity` (edge-to-edge) and navigation (Login, EntryList, EntryView/{itemId}, Settings, Licenses; start destination by account state; deep link into EntryView with EntryList below); verify Robolectric navigation tests and an instrumented deep-link test on the emulator
 - [ ] 8.2 Tests → implement the Login screen and its ViewModel for every state of the login state machine (resume-triggered poll via lifecycle); verify Compose UI tests for each state and, on the Pixel 10a, a complete login against the user's instance
-- [ ] 8.3 Tests → implement the Entry list screen and ViewModel (rows with title and feed, placeholder title, pull-to-refresh, empty state, sync error, reconnect prompt, settings action); verify Compose UI tests for each entry-list scenario
+- [x] 8.3 Tests → implement the Entry list screen and ViewModel (rows with title and feed, placeholder title, pull-to-refresh, empty state, sync error, reconnect prompt, settings action); verify Compose UI tests for each entry-list scenario
 - [ ] 8.4 Tests → implement the Entry view screen and ViewModel (header with localized date and optional author, block renderer with side padding, Coil without disk cache with placeholder and failure indicator, links to browser, attachment links, mark read on open, missing-entry handling); verify Compose UI tests for each entry-view scenario and, on device, that an opened entry is read on the server
-- [ ] 8.5 Tests → implement the Settings screen (server URL, login name, logout with confirmation, version, repository link) and the Licenses screen (GPLv3 notice and third-party licenses, generated or hand-maintained per design.md Open Questions); verify Compose UI tests for each app-settings scenario
+- [x] 8.5 Tests → implement the Settings screen (server URL, login name, logout with confirmation, version, repository link) and the Licenses screen (GPLv3 notice and third-party licenses, generated or hand-maintained per design.md Open Questions); verify Compose UI tests for each app-settings scenario
 
 ## 9. Home-screen widget (`:app`)
 
-- [ ] 9.1 Tests → implement the Glance widget content (scrolling list with title and feed, row limit, empty state, logged-out state); verify glance-appwidget-testing tests for each state
-- [ ] 9.2 Tests → implement the header refresh button (`ActionCallback` enqueuing `"sync"`, progress and failure indicators from `SyncController`); verify tests that the callback enqueues unique work and the header reflects each sync state
-- [ ] 9.3 Tests → implement row taps (intent with item id into EntryView) and widget updates after sync and after mark-read; verify tests for the intent contents and the update trigger
+- [x] 9.1 Tests → implement the Glance widget content (scrolling list with title and feed, row limit, empty state, logged-out state); verify glance-appwidget-testing tests for each state
+- [x] 9.2 Tests → implement the header refresh button (`ActionCallback` enqueuing `"sync"`, progress and failure indicators from `SyncController`); verify tests that the callback enqueues unique work and the header reflects each sync state
+- [x] 9.3 Tests → implement row taps (intent with item id into EntryView) and widget updates after sync and after mark-read; verify tests for the intent contents and the update trigger
 - [ ] 9.4 Add the widget preview and size configuration; verify on the Pixel 10a that the widget picker shows the preview, small and large sizes work, refresh updates the list, a tapped entry opens with Back leading to the list, and the read entry disappears from the widget
 
 ## 10. Visual design (Claude Design)
@@ -83,7 +83,7 @@ Test-first throughout: in every "tests → implement" pair, the tests are writte
 ## 11. Integration verification
 
 - [ ] 11.1 Run `./gradlew coverageReports lint` in the devcontainer and review line and branch coverage per module; verify no hand-written class in `:domain` or `:nextcloud` is below the coverage the user sets for SonarCloud, and that uncovered code in `:data`/`:app` is limited to thin adapters
-- [ ] 11.2 Run `./gradlew connectedDebugAndroidTest` against the API 37 ATD emulator in the devcontainer; verify all instrumented tests pass
+- [x] 11.2 Run `./gradlew connectedDebugAndroidTest` against the API 37 ATD emulator in the devcontainer; verify all instrumented tests pass
 - [ ] 11.3 On the Pixel 10a against the user's instance: log in, sync, read an entry from the app and one from the widget, confirm both are read in the Nextcloud web UI; read an entry in the web UI, refresh, confirm it disappears on the phone
 - [ ] 11.4 Offline round trip on the Pixel 10a: read entries in airplane mode, restart the app, go online, refresh; confirm the reads arrive on the server and the entries do not reappear
 - [ ] 11.5 Revoke the app password in Nextcloud settings, refresh; confirm the reconnect prompt appears and logging in again works
