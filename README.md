@@ -21,6 +21,13 @@ devcontainer up   --workspace-folder .
 devcontainer exec --workspace-folder . ./gradlew coverageReports :app:assembleDebug
 ```
 
+## Documentation
+
+- [Architecture](doc/architecture.md): modules, state machines, and the transitions between the screens.
+- [Nextcloud adapter](doc/nextcloud.md): login with Login Flow v2, and sync with the News API.
+- [Android adapter](doc/android.md): wiring, background work, screens, widget and credential storage.
+- [Database](doc/database.md): tables, queries and transactions of the local database.
+
 ## Planning
 
 The design, specifications and tasks are kept with [OpenSpec](https://github.com/Fission-AI/OpenSpec) in
