@@ -8,7 +8,7 @@
   "remoteUser": "builder",
   "runArgs": ["--device=/dev/kvm"],
   "mounts": [
-    "source=gradle-cache,target=/home/builder/.gradle,type=volume",
+    "source=nextrss-gradle,target=/home/builder/.gradle,type=volume",
     "source=android-user,target=/home/builder/.android,type=volume"
   ],
   // Joins the groups of /dev/kvm (and the Docker socket, if mounted), whose
