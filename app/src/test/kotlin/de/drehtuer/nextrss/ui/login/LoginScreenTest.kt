@@ -1,0 +1,142 @@
+package de.drehtuer.nextrss.ui.login
+
+import android.content.Context
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import de.drehtuer.nextrss.R
+import de.drehtuer.nextrss.domain.account.Credentials
+import de.drehtuer.nextrss.domain.account.ServerUrl
+import de.drehtuer.nextrss.domain.login.FakeLoginFlowService
+import de.drehtuer.nextrss.domain.login.LoginError
+import de.drehtuer.nextrss.domain.login.LoginEvent
+import de.drehtuer.nextrss.domain.login.LoginState
+import de.drehtuer.nextrss.domain.service.ServiceError
+import java.time.Instant
+import kotlin.test.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** The login screen in every state of the login state machine (nextcloud-auth spec). */
+@RunWith(RobolectricTestRunner::class)
+class LoginScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val events = mutableListOf<LoginEvent>()
+    private val server = "https://cloud.example.org"
+    private val start = FakeLoginFlowService.START
+
+    private fun show(state: LoginState) = compose.setContent { LoginScreen(state, onEvent = { events += it }) }
+
+    private fun text(id: Int) = compose.onNodeWithText(context.getString(id))
+
+    @Test
+    fun `the server URL is asked for, and connecting submits it (Server URL entry)`() {
+        show(LoginState.EnteringUrl())
+        compose.onNodeWithTag(LoginTags.URL_FIELD).performTextInput("cloud.example.org")
+        text(R.string.login_connect).performClick()
+        assertEquals(listOf(LoginEvent.UrlChanged("cloud.example.org"), LoginEvent.Submit), events)
+    }
+
+    @Test
+    fun `the entered URL is shown`() {
+        show(LoginState.EnteringUrl("https://cloud.example.org"))
+        compose.onNodeWithText("https://cloud.example.org").assertIsDisplayed()
+    }
+
+    @Test
+    fun `plain HTTP is rejected with a message (Plain HTTP rejected)`() {
+        show(LoginState.EnteringUrl("http://cloud.example.org", LoginError.Url(ServerUrl.Problem.NOT_HTTPS)))
+        text(R.string.login_error_not_https).assertIsDisplayed()
+    }
+
+    @Test
+    fun `an empty or malformed address is explained`() {
+        show(LoginState.EnteringUrl("", LoginError.Url(ServerUrl.Problem.EMPTY)))
+        text(R.string.login_error_empty).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a malformed address is explained`() {
+        show(LoginState.EnteringUrl("https://a b", LoginError.Url(ServerUrl.Problem.MALFORMED)))
+        text(R.string.login_error_malformed).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a server that is not Nextcloud is reported on the URL step (Server is not a Nextcloud instance)`() {
+        show(LoginState.EnteringUrl(server, LoginError.NotNextcloud))
+        text(R.string.login_error_not_nextcloud).assertIsDisplayed()
+        compose.onNodeWithTag(LoginTags.URL_FIELD).assertIsDisplayed()
+    }
+
+    @Test
+    fun `an unreachable server is reported (Certificate invalid)`() {
+        show(LoginState.EnteringUrl(server, LoginError.Unreachable(ServiceError.Connectivity)))
+        text(R.string.error_unreachable).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a server error while starting the login is reported`() {
+        show(LoginState.EnteringUrl(server, LoginError.Unreachable(ServiceError.Server(500))))
+        text(R.string.error_server).assertIsDisplayed()
+    }
+
+    @Test
+    fun `while the login starts, progress is shown`() {
+        show(LoginState.Initiating(server))
+        text(R.string.login_connecting).assertIsDisplayed()
+        compose.onNodeWithTag(LoginTags.PROGRESS).assertIsDisplayed()
+    }
+
+    @Test
+    fun `while the browser is open, the user can check again, reopen the browser or start over`() {
+        show(LoginState.WaitingForBrowser(server, start, Instant.EPOCH))
+        text(R.string.login_waiting).assertIsDisplayed()
+        text(R.string.login_check_again).performClick()
+        text(R.string.login_reopen_browser).performClick()
+        text(R.string.login_start_over).performClick()
+        assertEquals(listOf(LoginEvent.CheckAgain, LoginEvent.ReopenBrowser, LoginEvent.StartOver), events)
+    }
+
+    @Test
+    fun `returning without granting access says that login is not finished (Returned without completing login)`() {
+        show(LoginState.WaitingForBrowser(server, start, Instant.EPOCH, notFinished = true))
+        text(R.string.login_not_finished).assertIsDisplayed()
+        text(R.string.login_check_again).assertIsDisplayed()
+        text(R.string.login_reopen_browser).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a check that failed says why`() {
+        show(LoginState.WaitingForBrowser(server, start, Instant.EPOCH, notFinished = true, error = ServiceError.Connectivity))
+        text(R.string.error_unreachable).assertIsDisplayed()
+    }
+
+    @Test
+    fun `while the login is checked, progress is shown`() {
+        show(LoginState.Polling(server, start, Instant.EPOCH))
+        text(R.string.login_checking).assertIsDisplayed()
+    }
+
+    @Test
+    fun `an expired login offers to start again (Login token expired)`() {
+        show(LoginState.Expired(server))
+        text(R.string.login_expired).assertIsDisplayed()
+        text(R.string.login_start_again).performClick()
+        assertEquals(listOf<LoginEvent>(LoginEvent.StartOver), events)
+    }
+
+    @Test
+    fun `a completed login shows progress until the entry list opens`() {
+        show(LoginState.LoggedIn(Credentials(server, "reader", "secret")))
+        text(R.string.login_logged_in).assertIsDisplayed()
+    }
+}

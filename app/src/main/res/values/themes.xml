@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The screens draw their own top bars in Compose; the platform theme only provides the window. -->
+    <style name="Theme.NextRss" parent="android:Theme.Material.NoActionBar" />
+</resources>

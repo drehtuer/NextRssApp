@@ -221,7 +221,7 @@ Links use `LinkAnnotation.Url`, opened via the system browser. Relative URLs are
 
 ### 9. Images: live loading, no disk cache
 
-The app's single Coil `ImageLoader` is built with no disk cache, and its OkHttp client has no HTTP cache. The memory cache stays on, so scrolling within an open entry does not re-download images; closing the entry drops them over time. Images are fitted to the content width with their aspect ratio kept; loading and failure states are explicit.
+The app's single Coil `ImageLoader` is built with no disk cache, and its OkHttp client has no HTTP cache. The memory cache stays on, so scrolling within an open entry does not re-download images; leaving the entry view clears it, so reopening an entry loads its images again (entry-view "Reopening an entry"). Images are fitted to the content width with their aspect ratio kept; loading and failure states are explicit.
 
 Phase 3 replaces "no disk cache" with an app-managed image store keyed by item id (Coil's own disk cache evicts by size, not by read/starred state, so it is not used for that).
 
@@ -348,5 +348,5 @@ Not applicable — first release. Room starts at schema version 1 with exported 
 
 ## Open Questions
 
-- Third-party license screen: use a build plugin that generates the list (e.g. AboutLibraries, Apache-2.0 — would be an additional library) or maintain the list by hand. Either satisfies the spec; decide at project setup.
+- ~~Third-party license screen: generated list or hand-maintained?~~ Decided: maintained by hand (`Licenses.THIRD_PARTY` in `:app`), so no additional library is needed; the GPLv3 text is the repository's `LICENSE`, copied into the app's assets at build time. The list has to be updated when a distributed dependency is added.
 - Exact `minSdk` value — set at project setup; does not affect behavior on the target device.

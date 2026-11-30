@@ -20,9 +20,13 @@ sealed interface AccountState {
 
 /** The server of the account, to start a new login with; null without an account. */
 val AccountState.serverUrl: String?
+    get() = credentials?.serverUrl
+
+/** The credentials requests are sent with; null without an account. A rejected account keeps trying them. */
+val AccountState.credentials: Credentials?
     get() = when (this) {
-        is AccountState.LoggedIn -> credentials.serverUrl
-        is AccountState.NeedsReconnect -> credentials.serverUrl
+        is AccountState.LoggedIn -> credentials
+        is AccountState.NeedsReconnect -> credentials
         AccountState.Loading, AccountState.LoggedOut -> null
     }
 

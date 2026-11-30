@@ -51,4 +51,10 @@ class ManifestTest {
         val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
         assertContains(info.requestedPermissions.orEmpty().toList(), android.Manifest.permission.INTERNET)
     }
+
+    @Test
+    fun `the app draws its own top bars, the theme adds no action bar`() {
+        val activity = org.robolectric.Robolectric.buildActivity(de.drehtuer.nextrss.ui.MainActivity::class.java).setup().get()
+        kotlin.test.assertNull(activity.actionBar)
+    }
 }

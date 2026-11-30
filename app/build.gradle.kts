@@ -53,6 +53,31 @@ kotlin {
     }
 }
 
+/** Copies the repository's LICENSE into the app's assets, for the Licenses screen (app-settings "License information"). */
+abstract class LicenseAssetTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val license: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        license.get().asFile.copyTo(outputDirectory.file("LICENSE").get().asFile, overwrite = true)
+    }
+}
+
+val licenseAsset = tasks.register<LicenseAssetTask>("licenseAsset") {
+    license = rootProject.layout.projectDirectory.file("LICENSE")
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(licenseAsset, LicenseAssetTask::outputDirectory)
+    }
+}
+
 // Robolectric loads classes without a code source; JaCoCo skips those unless told otherwise.
 tasks.withType<Test>().configureEach {
     // Robolectric reads FileDescriptor internals through SharedSecrets, which Java 21 blocks by default.
@@ -98,6 +123,7 @@ dependencies {
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.work.testing)
     testImplementation(libs.glance.appwidget.testing)
+    testImplementation(libs.room.runtime)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.junit4)
@@ -106,4 +132,5 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.espresso.core)
 }
