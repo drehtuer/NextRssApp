@@ -16,6 +16,7 @@ import de.drehtuer.nextrss.domain.login.LoginError
 import de.drehtuer.nextrss.domain.login.LoginEvent
 import de.drehtuer.nextrss.domain.login.LoginState
 import de.drehtuer.nextrss.domain.service.ServiceError
+import de.drehtuer.nextrss.ui.theme.BannerTags
 import java.time.Instant
 import kotlin.test.assertEquals
 import org.junit.Rule
@@ -118,6 +119,23 @@ class LoginScreenTest {
     fun `a check that failed says why`() {
         show(LoginState.WaitingForBrowser(server, start, Instant.EPOCH, notFinished = true, error = ServiceError.Connectivity))
         text(R.string.error_unreachable).assertIsDisplayed()
+        compose.onNodeWithTag(BannerTags.INFO).assertIsDisplayed()
+        compose.onNodeWithTag(BannerTags.OFFLINE).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a check the server answered with an error is shown in the error style`() {
+        show(LoginState.WaitingForBrowser(server, start, Instant.EPOCH, notFinished = true, error = ServiceError.Server(500)))
+        text(R.string.error_server).assertIsDisplayed()
+        compose.onNodeWithTag(BannerTags.ERROR).assertIsDisplayed()
+    }
+
+    @Test
+    fun `while the browser is open and nothing failed, no banner is shown`() {
+        show(LoginState.WaitingForBrowser(server, start, Instant.EPOCH))
+        compose.onNodeWithTag(BannerTags.INFO).assertDoesNotExist()
+        compose.onNodeWithTag(BannerTags.OFFLINE).assertDoesNotExist()
+        compose.onNodeWithTag(BannerTags.ERROR).assertDoesNotExist()
     }
 
     @Test

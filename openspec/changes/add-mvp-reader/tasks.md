@@ -79,8 +79,8 @@ The documentation in `doc/` (linked from the README) is kept in sync with the co
 ## 10. Visual design (Claude Design)
 
 - [x] 10.1 Hand the screen inventory in design.md §13 (all phases, tagged by phase) to Claude Design as the design brief; verify the brief covers every surface and state in the inventory
-- [ ] 10.2 Apply the [design handoff](handoff/README.md) to phase 1 — theme (colors, typography, shapes) and component styling of Login, Entry list, Entry view, Settings, Licenses and the widget; verify the existing Compose UI and Glance tests still pass and screenshots of every phase 1 state match the handoff
-- [ ] 10.3 Add the launcher icon and widget preview from the [design handoff](handoff/README.md); verify on device
+- [x] 10.2 Apply the [design handoff](handoff/README.md) to phase 1 — theme (colors, typography, shapes) and component styling of Login, Entry list, Entry view, Settings, Licenses and the widget; verify the existing Compose UI and Glance tests still pass and screenshots of every phase 1 state match the handoff
+- [x] 10.3 Add the launcher icon and widget preview from the [design handoff](handoff/README.md); verify on device
 
 ## 11. Integration verification
 

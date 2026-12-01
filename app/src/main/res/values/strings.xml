@@ -77,5 +77,6 @@
     <string name="widget_refresh_failed">The last refresh failed</string>
     <string name="widget_logged_out">No Nextcloud account is connected. Tap to log in.</string>
     <string name="widget_preview_title">Episode 42</string>
+    <string name="widget_preview_title_2">Episode 41</string>
     <string name="widget_preview_feed">Example Comic</string>
 </resources>

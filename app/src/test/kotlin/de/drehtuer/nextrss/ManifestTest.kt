@@ -57,4 +57,17 @@ class ManifestTest {
         val activity = org.robolectric.Robolectric.buildActivity(de.drehtuer.nextrss.ui.MainActivity::class.java).setup().get()
         kotlin.test.assertNull(activity.actionBar)
     }
+
+    @Test
+    fun `the launcher icon is the adaptive icon, round and themed (handoff Launcher icon)`() {
+        val info = context.applicationInfo
+        assertEquals(R.mipmap.ic_launcher, info.icon)
+        val layers = attributesOf(R.mipmap.ic_launcher, "background") + attributesOf(R.mipmap.ic_launcher, "foreground") +
+            attributesOf(R.mipmap.ic_launcher, "monochrome")
+        assertEquals(
+            listOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground, R.drawable.ic_launcher_monochrome)
+                .map { "@$it" },
+            layers.map { it["drawable"] },
+        )
+    }
 }

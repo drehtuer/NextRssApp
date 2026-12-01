@@ -103,7 +103,7 @@ class SettingsScreenTest {
     @Test
     fun `the installed version is shown (Version shown)`() {
         show()
-        compose.onNodeWithText(context.getString(R.string.settings_version_value, "0.1.0", 1)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.settings_version_value, "0.1.0", 1)).performScrollTo().assertIsDisplayed()
     }
 
     @Test

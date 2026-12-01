@@ -26,7 +26,7 @@ import de.drehtuer.nextrss.domain.content.RichText
 import de.drehtuer.nextrss.domain.entry.Entry
 import de.drehtuer.nextrss.domain.entry.OpenedEntry
 import de.drehtuer.nextrss.domain.entry.TestData.item
-import de.drehtuer.nextrss.ui.theme.ScreenPadding
+import de.drehtuer.nextrss.ui.theme.ReadingPadding
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.test.assertEquals
@@ -184,9 +184,9 @@ class EntryScreenTest {
     }
 
     @Test
-    fun `content keeps a margin on both sides`() {
+    fun `content keeps the reading margin on both sides`() {
         show(EntryViewState.Shown(entry(listOf(paragraph("Margins")))))
-        compose.onNodeWithText("Margins").assertLeftPositionInRootIsEqualTo(ScreenPadding)
+        compose.onNodeWithText("Margins").assertLeftPositionInRootIsEqualTo(ReadingPadding)
     }
 
     @Test
