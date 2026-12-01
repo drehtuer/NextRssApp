@@ -20,6 +20,7 @@ import de.drehtuer.nextrss.R
 import de.drehtuer.nextrss.domain.entry.EntryListState
 import de.drehtuer.nextrss.domain.entry.EntrySummary
 import de.drehtuer.nextrss.domain.sync.SyncProblem
+import de.drehtuer.nextrss.ui.theme.BannerTags
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -127,6 +128,33 @@ class EntryListScreenTest {
         show(listed(EntrySummary(7, "Episode 42", "Example Comic", 100), problem = SyncProblem.UNREACHABLE))
         text(R.string.error_unreachable).assertIsDisplayed()
         compose.onNodeWithText("Episode 42").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an unreachable server is shown in the offline style, not as an error`() {
+        show(listed(problem = SyncProblem.UNREACHABLE))
+        compose.onNodeWithTag(BannerTags.OFFLINE).assertIsDisplayed()
+        compose.onNodeWithTag(BannerTags.ERROR).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a server error is shown in the error style`() {
+        show(listed(problem = SyncProblem.SERVER_ERROR))
+        compose.onNodeWithTag(BannerTags.ERROR).assertIsDisplayed()
+        compose.onNodeWithTag(BannerTags.OFFLINE).assertDoesNotExist()
+    }
+
+    @Test
+    fun `rejected credentials are shown in the error style`() {
+        show(listed(problem = SyncProblem.RECONNECT))
+        compose.onNodeWithTag(BannerTags.ERROR).assertIsDisplayed()
+    }
+
+    @Test
+    fun `without a problem no banner is shown`() {
+        show(listed())
+        compose.onNodeWithTag(BannerTags.ERROR).assertDoesNotExist()
+        compose.onNodeWithTag(BannerTags.OFFLINE).assertDoesNotExist()
     }
 
     @Test

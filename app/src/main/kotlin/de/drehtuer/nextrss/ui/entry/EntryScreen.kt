@@ -4,34 +4,44 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -42,9 +52,10 @@ import coil3.compose.SubcomposeAsyncImage
 import de.drehtuer.nextrss.R
 import de.drehtuer.nextrss.domain.content.ContentBlock
 import de.drehtuer.nextrss.domain.entry.OpenedEntry
-import de.drehtuer.nextrss.ui.theme.ScreenPadding
+import de.drehtuer.nextrss.ui.theme.NextRssTopBar
+import de.drehtuer.nextrss.ui.theme.ReaderTypography
+import de.drehtuer.nextrss.ui.theme.ReadingPadding
 import java.time.ZoneId
-import java.util.Locale
 
 object EntryTags {
     const val CONTENT = "entry-content"
@@ -62,10 +73,13 @@ fun EntryScreen(state: EntryViewState, imageLoader: ImageLoader, onBack: () -> U
     // Images are kept in memory only while the entry is open (entry-view "Live image loading").
     DisposableEffect(imageLoader) { onDispose { imageLoader.memoryCache?.clear() } }
     if (state == EntryViewState.Missing) LaunchedEffect(Unit) { onMissing() }
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = {},
+            NextRssTopBar(
+                title = "",
+                scrollBehavior = scroll,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
@@ -76,7 +90,7 @@ fun EntryScreen(state: EntryViewState, imageLoader: ImageLoader, onBack: () -> U
     ) { insets ->
         when (state) {
             EntryViewState.Loading, EntryViewState.Missing -> Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.testTag(EntryTags.LOADING))
+                CircularProgressIndicator(Modifier.offset(y = (-120).dp).size(40.dp).testTag(EntryTags.LOADING))
             }
             is EntryViewState.Shown -> Content(state.entry, imageLoader, Modifier.padding(insets))
         }
@@ -87,55 +101,78 @@ fun EntryScreen(state: EntryViewState, imageLoader: ImageLoader, onBack: () -> U
 private fun Content(opened: OpenedEntry, imageLoader: ImageLoader, modifier: Modifier) {
     LazyColumn(
         modifier = modifier.fillMaxSize().testTag(EntryTags.CONTENT),
-        contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = ReadingPadding, end = ReadingPadding, top = 8.dp, bottom = 32.dp),
     ) {
         item { Header(opened) }
-        items(opened.blocks) { Block(it, imageLoader) }
+        itemsIndexed(opened.blocks) { index, block ->
+            Block(block, imageLoader, Modifier.padding(top = blockGap(opened.blocks.getOrNull(index - 1), block)))
+        }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Header(opened: OpenedEntry) {
     val item = opened.entry.item
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-        Text(item.title ?: stringResource(R.string.entry_untitled), style = MaterialTheme.typography.headlineSmall)
-        Text(opened.entry.feedTitle, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        Text(formatPublished(item.pubDate, Locale.getDefault(), ZoneId.systemDefault()), style = MaterialTheme.typography.bodySmall)
-        item.author?.takeIf { it.isNotBlank() }?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag(EntryTags.AUTHOR))
+    val colors = MaterialTheme.colorScheme
+    Column {
+        Text(opened.entry.feedTitle, style = MaterialTheme.typography.labelMedium, color = colors.primary)
+        Text(
+            item.title ?: stringResource(R.string.entry_untitled),
+            style = MaterialTheme.typography.headlineSmall,
+            color = if (item.title == null) colors.onSurfaceVariant else colors.onSurface,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        val meta = MaterialTheme.typography.bodyMedium
+        FlowRow(Modifier.padding(top = 8.dp)) {
+            val locale = LocalConfiguration.current.locales[0]
+            Text(formatPublished(item.pubDate, locale, ZoneId.systemDefault()), style = meta, color = colors.onSurfaceVariant)
+            item.author?.takeIf { it.isNotBlank() }?.let {
+                Text(" · ", style = meta, color = colors.onSurfaceVariant)
+                Text(it, style = meta, color = colors.onSurfaceVariant, modifier = Modifier.testTag(EntryTags.AUTHOR))
+            }
         }
+        HorizontalDivider(Modifier.padding(vertical = 24.dp), thickness = 1.dp, color = colors.outlineVariant)
     }
 }
 
 @Composable
-private fun Block(block: ContentBlock, imageLoader: ImageLoader) {
-    val linkColor = MaterialTheme.colorScheme.primary
+private fun Block(block: ContentBlock, imageLoader: ImageLoader, modifier: Modifier = Modifier, textColor: Color = MaterialTheme.colorScheme.onSurface) {
+    val colors = MaterialTheme.colorScheme
+    val linkColor = colors.primary
+    val codeBackground = colors.surfaceContainerHigh
     when (block) {
-        is ContentBlock.Paragraph -> Text(block.text.toAnnotatedString(linkColor), style = MaterialTheme.typography.bodyLarge)
+        is ContentBlock.Paragraph -> Text(block.text.toAnnotatedString(linkColor, codeBackground), style = ReaderTypography.body, color = textColor, modifier = modifier)
         is ContentBlock.Heading -> Text(
-            block.text.toAnnotatedString(linkColor),
-            style = when (block.level) {
-                1, 2 -> MaterialTheme.typography.titleLarge
-                3, 4 -> MaterialTheme.typography.titleMedium
-                else -> MaterialTheme.typography.titleSmall
-            },
+            block.text.toAnnotatedString(linkColor, codeBackground),
+            style = ReaderTypography.heading(block.level),
+            color = if (block.level >= 6) colors.onSurfaceVariant else textColor,
+            modifier = modifier,
         )
-        is ContentBlock.ListItem -> Row(Modifier.padding(start = (block.depth * LIST_INDENT).dp)) {
-            Text(block.number?.let { "$it." } ?: "•", modifier = Modifier.widthIn(min = 24.dp), style = MaterialTheme.typography.bodyLarge)
-            Text(block.text.toAnnotatedString(linkColor), style = MaterialTheme.typography.bodyLarge)
+        is ContentBlock.ListItem -> Row(modifier.padding(start = LIST_INDENT * block.depth)) {
+            Text(
+                block.number?.let { "$it." } ?: "•",
+                modifier = Modifier.widthIn(min = LIST_INDENT),
+                style = ReaderTypography.body,
+                color = colors.onSurfaceVariant,
+            )
+            Text(block.text.toAnnotatedString(linkColor, codeBackground), style = ReaderTypography.body, color = textColor)
         }
-        is ContentBlock.Quote -> Row(Modifier.height(IntrinsicSize.Min)) {
-            Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
-            Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                block.blocks.forEach { Block(it, imageLoader) }
+        is ContentBlock.Quote -> Row(modifier.height(IntrinsicSize.Min)) {
+            Box(Modifier.width(4.dp).fillMaxHeight().background(colors.primaryContainer))
+            Column(Modifier.padding(start = 16.dp)) {
+                block.blocks.forEachIndexed { index, child ->
+                    Block(child, imageLoader, Modifier.padding(top = blockGap(block.blocks.getOrNull(index - 1), child)), colors.onSurfaceVariant)
+                }
             }
         }
-        is ContentBlock.Image -> Image(block, imageLoader)
-        ContentBlock.Rule -> HorizontalDivider(Modifier.testTag(EntryTags.RULE))
+        is ContentBlock.Image -> Image(block, imageLoader, modifier)
+        ContentBlock.Rule -> HorizontalDivider(modifier.testTag(EntryTags.RULE), thickness = 1.dp, color = colors.outlineVariant)
         is ContentBlock.AttachmentLink -> {
             val uriHandler = LocalUriHandler.current
-            TextButton(onClick = { uriHandler.openUri(block.url) }) {
+            OutlinedButton(onClick = { uriHandler.openUri(block.url) }, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Icon(painterResource(R.drawable.ic_attach_file), contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(block.mimeType?.let { stringResource(R.string.entry_attachment, it) } ?: stringResource(R.string.entry_attachment_unknown))
             }
         }
@@ -144,30 +181,35 @@ private fun Block(block: ContentBlock, imageLoader: ImageLoader) {
 
 /** Fitted to the content width with its aspect ratio; a placeholder while loading, an indicator if it fails. */
 @Composable
-private fun Image(block: ContentBlock.Image, imageLoader: ImageLoader) {
+private fun Image(block: ContentBlock.Image, imageLoader: ImageLoader, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.medium
     SubcomposeAsyncImage(
         model = block.url,
         contentDescription = block.alt,
         imageLoader = imageLoader,
         contentScale = ContentScale.FillWidth,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().clip(shape),
         loading = {
-            Box(Modifier.fillMaxWidth().height(160.dp).testTag(EntryTags.IMAGE_LOADING), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+            Box(
+                Modifier.fillMaxWidth().height(200.dp).background(colors.surfaceVariant).testTag(EntryTags.IMAGE_LOADING),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ic_image), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(40.dp))
             }
         },
         error = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp)
-                    .testTag(EntryTags.IMAGE_FAILED),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).background(colors.errorContainer)
+                    .padding(horizontal = 16.dp, vertical = 12.dp).testTag(EntryTags.IMAGE_FAILED),
             ) {
-                Icon(painterResource(R.drawable.ic_error), contentDescription = null)
-                Text(stringResource(R.string.entry_image_failed))
+                Icon(painterResource(R.drawable.ic_broken_image), contentDescription = null, tint = colors.onErrorContainer)
+                Text(stringResource(R.string.entry_image_failed), style = MaterialTheme.typography.bodyMedium, color = colors.onErrorContainer)
             }
         },
     )
 }
 
-private const val LIST_INDENT = 16
+private val LIST_INDENT = 24.dp

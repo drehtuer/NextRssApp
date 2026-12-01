@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cloudsync colours for the widget picker preview (light theme). The Glance widget itself takes them from GlanceTheme. -->
+<resources>
+    <color name="widget_background">#F8F8F8</color>
+    <color name="widget_row">#EDEDED</color>
+    <color name="widget_on_surface">#1B1B1B</color>
+    <color name="widget_on_surface_variant">#474747</color>
+</resources>

@@ -86,7 +86,8 @@ class WidgetContentTest {
 
     @Test
     fun `without an account the widget says so and opens the login (Not logged in)`() = test(WidgetState.LoggedOut) {
-        onNode(hasText(string(R.string.widget_logged_out))).assertStartsActivity<MainActivity>()
+        onNode(hasText(string(R.string.widget_logged_out))).assertExists()
+        onNode(hasTestTag(WidgetTags.LOGGED_OUT)).assertStartsActivity<MainActivity>()
         onNode(hasContentDescription(string(R.string.widget_refresh))).assertDoesNotExist()
     }
 

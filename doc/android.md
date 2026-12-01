@@ -64,6 +64,7 @@ setup.
 | `allowBackup` / `dataExtractionRules` | `false` / everything excluded from cloud backup and device transfer | The encrypted app password never leaves the device. |
 | `networkSecurityConfig` | no cleartext, system CAs only | HTTPS only, enforced by the platform as well as by the [HTTP client](nextcloud.md#http-client). |
 | Theme | `Theme.NextRss` (`android:Theme.Material.NoActionBar`) | The screens draw their own top bars; the activity draws edge to edge. |
+| `icon` / `roundIcon` | `@mipmap/ic_launcher`, an adaptive icon with a monochrome layer | The launcher icon, also as a themed icon. See [Look](#look). |
 | `MainActivity` | launcher, `singleTask`, `adjustResize` | A widget row opens the running app (`onNewIntent`) instead of a second copy. |
 | `NextRssWidgetReceiver` | `APPWIDGET_UPDATE`, `@xml/widget_info` | The widget. |
 | WorkManager initializer | removed | Configured by the application instead. |
@@ -128,9 +129,8 @@ transitions are listed in [Architecture](architecture.md#screens-and-transitions
 | `LicensesRoute` | `LicensesScreen` | — | |
 
 The screens are stateless composables that take a state and callbacks, so each state is tested on its own with the
-Compose UI test on Robolectric. User-visible text is in `res/values/strings.xml`. Until the visual design is applied
-(tasks.md 10.x), they use Material 3 defaults with the wallpaper colours (`NextRssTheme`) and a side margin of 24 dp
-(`ScreenPadding`).
+Compose UI test on Robolectric. User-visible text is in `res/values/strings.xml`. Their look is described in
+[Look](#look).
 
 ### Login
 
@@ -150,8 +150,10 @@ Compose UI test on Robolectric. User-visible text is in `res/values/strings.xml`
   `LinkAnnotation.Url`, which opens the browser through `LocalUriHandler`.
 - The date is shown with `FormatStyle.MEDIUM` date and `FormatStyle.SHORT` time in the device's locale and time zone.
   The author line is left out when there is no author.
-- Images are loaded by Coil (`SubcomposeAsyncImage`), fitted to the width with their aspect ratio. A 160 dp
-  placeholder is shown while loading, and "The image could not be loaded" if loading fails.
+- Images are loaded by Coil (`SubcomposeAsyncImage`), fitted to the width with their aspect ratio and rounded. A
+  200 dp placeholder with an image icon is shown while loading, and "The image could not be loaded" if loading fails.
+- The space between blocks comes from `blockGap(previous, block)`: 16 dp between blocks, 4 dp between items of one
+  list, 24 dp around a rule, 8 dp extra above a heading.
 - The image loader (`EntryImages.newImageLoader`) has no disk cache and uses the HTTPS-only client. Its memory cache is
   cleared when the entry view is left, so reopening an entry loads its images from the network again. `http://` image
   URLs were already rewritten to `https://` by the parser in `:domain`.
@@ -175,13 +177,42 @@ A Glance app widget (`NextRssWidget`, receiver `NextRssWidgetReceiver`).
 
 - `provideGlance` collects `container.widgetState`, so the widget shows the same entries and sync status as the entry
   list. The layout per [widget state](architecture.md#widget) is the composable `WidgetContent`.
-- Header: the app name (tap opens the app), an error icon after a failed refresh, and either a progress indicator
+- Header: the app name (tap opens the app), a sync-problem icon after a failed refresh, and either a progress indicator
   while a sync is `Running` or the refresh button. The button's `RefreshAction` requests the unique sync.
 - Rows show title (or "(untitled)") and feed. A tap opens `EntryIntents.open(context, itemId)`.
+- Without an account, the whole area below the header says so and opens the app, which shows the login.
 - Redraws: `WidgetUpdates.run` in `NextRssApplication` calls `updateAll()` whenever `widgetState` changes, for example
   after a sync, after an entry was read, or after logout. There is no update period (`updatePeriodMillis="0"`).
 - Size (`res/xml/widget_info.xml`): minimum 180 × 110 dp, resizable down to 110 × 110 dp, 3 × 3 cells by default.
   The picker preview is `res/layout/widget_preview.xml`.
+
+## Look
+
+The visual design is the [design handoff](../openspec/changes/add-mvp-reader/handoff/README.md) on the
+[Cloudsync](https://claude.ai/artifact/X3aFsDXLL1qTFopup2nsA4) design system, which NextRss shares with NextAlarm and
+NextGallery. Where this section and the handoff disagree, the code was changed on purpose and this section is right.
+
+| Part | Where | What |
+| --- | --- | --- |
+| Theme | `ui/theme/Theme.kt` | `NextRssTheme` follows the system's light or dark mode with the fixed `LightColors`/`DarkColors`; the wallpaper's colours are not used. `NextRssTypography` (Roboto), `NextRssShapes` (4/8/12/28 dp). |
+| Sync colours | `SyncColors`, `LocalSyncColors` | Cloudsync's `sync-*` tokens, which Material 3 has no roles for. `errorIcon` is the icon on the error banner. |
+| Reading styles | `ReaderTypography` | Body 17/28 sp, headings 1 to 6, inline code, for the entry body only. |
+| Margins | `ScreenPadding`, `ReadingPadding` | 16 dp on lists, settings and login; 24 dp on the entry view. |
+| Shared components | `ui/theme/Components.kt` | Top bar (switches to `surfaceContainer` when content scrolls under it), banner, progress row, settings section label, row and dividers. |
+| Icons | `res/drawable/ic_*.xml` | Material Symbols Rounded, white, tinted where they are shown. |
+| Launcher icon | `res/mipmap-anydpi/ic_launcher.xml` | Background, foreground and monochrome layers in `res/drawable/ic_launcher_*.xml`. |
+| Widget | `NextRssWidget.kt`, `res/layout/widget_preview.xml` | `GlanceTheme` with the same colour schemes; rows in `surfaceContainer`. The picker preview takes its colours from `res/values(-night)/colors.xml`. |
+
+Banners show sync and login problems:
+
+| Situation | Style |
+| --- | --- |
+| The server could not be reached | offline: grey, `cloud_off` icon |
+| The server answered with an error, or no longer accepts the login | error: `errorContainer`, `sync_problem` icon |
+| The login is not finished yet | info: `surfaceContainer`, `info` icon |
+
+Inline code is drawn with a background span, so it has no rounded corners or side padding, unlike the handoff's
+mock-up; Compose text has no rounded span backgrounds.
 
 ## Tests
 
