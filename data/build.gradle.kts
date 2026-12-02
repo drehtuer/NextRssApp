@@ -8,7 +8,10 @@ plugins {
 
 android {
     namespace = "de.drehtuer.nextrss.data"
-    compileSdk = 37
+    // The same platform as :app, which needs 37.1 or later for Compose foundation 1.13.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
