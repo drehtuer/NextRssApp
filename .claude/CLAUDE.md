@@ -21,6 +21,9 @@ the **Google Pixel 10a** on Android 17. See [README.md](../README.md); the desig
 - Markdown is linted with markdownlint-cli2 (rules in `.markdownlint.yaml`, relaxed for OpenSpec's format in
   `openspec/.markdownlint.yaml`). CI runs it in `.github/workflows/markdown.yml`; run it before pushing:
   `devcontainer exec --workspace-folder . npx markdownlint-cli2@0.24.2`.
+- Repository hygiene (whitespace, merge markers, private keys, executable bits, YAML/JSON/TOML/XML syntax) is checked
+  by [prek](https://prek.j178.dev) from `.pre-commit-config.yaml`, in CI by `.github/workflows/prek.yml`. Run
+  `prek run --all-files` before pushing, or `prek install` once to make it the git hook.
 
 ## Testing
 
