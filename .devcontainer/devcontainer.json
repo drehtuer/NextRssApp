@@ -4,7 +4,7 @@
   // image for instrumented tests. CI builds with `android`, the same layers
   // without the emulator. Renovate updates both digests together.
   "name": "NextRss (Android)",
-  "image": "ghcr.io/drehtuer/android-emulator:latest@sha256:b45f233106f0dfffc328bf77095009df194dc3deace98118ed216c1abbf21611",
+  "image": "ghcr.io/drehtuer/android-emulator:latest@sha256:4c680294efb1297b162c749e8c81d6535b09b9f5a7546f03e47dd82e94d5835c",
   "remoteUser": "builder",
   "runArgs": ["--device=/dev/kvm"],
   "mounts": [
