@@ -231,4 +231,4 @@ needs no raster fallbacks. NextRss sends no notifications, so there is no notifi
 - Screenshots of every phase 1 state in light and dark match the canvas.
 - On the Pixel 10a: the launcher shows the icon in round and themed form, and the widget picker shows the new preview
   in both themes.
-- [doc/android.md](../../../../doc/android.md) describes the theme, the icons and the widget look once applied.
+- [doc/android.adoc](../../../../doc/android.adoc) describes the theme, the icons and the widget look once applied.
