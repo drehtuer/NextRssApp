@@ -1,0 +1,20 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ImportOrdering:DataStoreCredentialStore.kt$import androidx.datastore.core.DataStore import androidx.datastore.core.DataStoreFactory import androidx.datastore.core.Serializer import de.drehtuer.nextrss.domain.account.CredentialStore import de.drehtuer.nextrss.domain.account.Credentials import de.drehtuer.nextrss.domain.account.SecretCipher import java.io.ByteArrayInputStream import java.io.ByteArrayOutputStream import java.io.DataInputStream import java.io.DataOutputStream import java.io.File import java.io.InputStream import java.io.OutputStream import java.security.GeneralSecurityException import kotlinx.coroutines.CoroutineScope import kotlinx.coroutines.flow.first</ID>
+    <ID>ImportOrdering:DataStoreCredentialStoreTest.kt$import de.drehtuer.nextrss.domain.Fixtures import de.drehtuer.nextrss.domain.account.Credentials import de.drehtuer.nextrss.domain.account.FakeSecretCipher import de.drehtuer.nextrss.domain.account.SecretCipher import java.io.File import java.nio.file.Files import kotlin.test.assertEquals import kotlin.test.assertFalse import kotlin.test.assertNull import kotlin.test.assertTrue import kotlinx.coroutines.CoroutineScope import kotlinx.coroutines.Dispatchers import kotlinx.coroutines.SupervisorJob import kotlinx.coroutines.cancelAndJoin import kotlinx.coroutines.job import kotlinx.coroutines.runBlocking import org.junit.After import org.junit.Test import org.junit.runner.RunWith import org.robolectric.RobolectricTestRunner</ID>
+    <ID>ImportOrdering:NextRssDatabaseTest.kt$import android.content.Context import androidx.room.Room import androidx.test.core.app.ApplicationProvider import java.io.File import kotlin.test.assertTrue import kotlinx.coroutines.runBlocking import org.junit.After import org.junit.Test import org.junit.runner.RunWith import org.robolectric.RobolectricTestRunner</ID>
+    <ID>ImportOrdering:ToolchainTest.kt$import android.content.Context import androidx.test.core.app.ApplicationProvider import de.drehtuer.nextrss.domain.Fixtures import kotlin.test.assertEquals import kotlin.test.assertNotNull import org.junit.Test import org.junit.runner.RunWith import org.robolectric.RobolectricTestRunner</ID>
+    <ID>MagicNumber:KeystoreSecretCipher.kt$KeystoreSecretCipher$256</ID>
+    <ID>MagicNumber:RoomLocalStore.kt$500</ID>
+    <ID>MaxLineLength:DataStoreCredentialStore.kt$DataStoreCredentialStore.Companion$DataStoreCredentialStore(DataStoreFactory.create(BytesSerializer, scope = scope, produceFile = { file }), cipher)</ID>
+    <ID>MaxLineLength:DataStoreCredentialStoreTest.kt$DataStoreCredentialStoreTest$*</ID>
+    <ID>MaxLineLength:DataStoreCredentialStoreTest.kt$DataStoreCredentialStoreTest.&lt;no name provided&gt;$override fun decrypt(ciphertext: ByteArray): ByteArray</ID>
+    <ID>MaxLineLength:NextRssDatabase.kt$EntryDao$@Query("SELECT items.*, feeds.title AS feedTitle FROM items JOIN feeds ON feeds.id = items.feedId WHERE items.id = :itemId")</ID>
+    <ID>MaxLineLength:RoomLocalStore.kt$private fun ItemEntity.toItem()</ID>
+    <ID>MaxLineLength:RoomLocalStoreContractTest.kt$RoomLocalStoreContractTest$private</ID>
+    <ID>NoUnusedImports:NextRssDatabaseTest.kt$de.drehtuer.nextrss.data.NextRssDatabaseTest.kt</ID>
+    <ID>TooManyFunctions:NextRssDatabase.kt$EntryDao</ID>
+  </CurrentIssues>
+</SmellBaseline>

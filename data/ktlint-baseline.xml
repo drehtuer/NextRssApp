@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<baseline version="1.0">
+    <file name="src/main/kotlin/de/drehtuer/nextrss/data/DataStoreCredentialStore.kt">
+        <error line="51" column="38" source="standard:argument-list-wrapping" />
+        <error line="51" column="62" source="standard:argument-list-wrapping" />
+        <error line="51" column="79" source="standard:argument-list-wrapping" />
+        <error line="51" column="94" source="standard:argument-list-wrapping" />
+        <error line="51" column="108" source="standard:function-literal" />
+        <error line="51" column="115" source="standard:function-literal" />
+        <error line="51" column="116" source="standard:argument-list-wrapping" />
+        <error line="51" column="119" source="standard:argument-list-wrapping" />
+        <error line="51" column="121" source="standard:max-line-length" />
+        <error line="51" column="125" source="standard:argument-list-wrapping" />
+    </file>
+    <file name="src/main/kotlin/de/drehtuer/nextrss/data/NextRssDatabase.kt">
+        <error line="81" column="12" source="standard:argument-list-wrapping" />
+        <error line="81" column="120" source="standard:max-line-length" />
+        <error line="81" column="128" source="standard:argument-list-wrapping" />
+    </file>
+    <file name="src/main/kotlin/de/drehtuer/nextrss/data/RoomLocalStore.kt">
+        <error line="17" column="63" source="standard:class-signature" />
+        <error line="17" column="75" source="standard:class-signature" />
+        <error line="17" column="91" source="standard:class-signature" />
+        <error line="67" column="35" source="standard:function-signature" />
+        <error line="67" column="120" source="standard:max-line-length" />
+    </file>
+    <file name="src/test/kotlin/de/drehtuer/nextrss/data/DataStoreCredentialStoreTest.kt">
+        <error line="93" column="70" source="standard:function-signature" />
+        <error line="93" column="115" source="standard:argument-list-wrapping" />
+        <error line="93" column="120" source="standard:max-line-length" />
+        <error line="93" column="125" source="standard:argument-list-wrapping" />
+    </file>
+    <file name="src/test/kotlin/de/drehtuer/nextrss/data/NextRssDatabaseTest.kt">
+        <error line="4" column="1" source="standard:no-unused-imports" />
+    </file>
+    <file name="src/test/kotlin/de/drehtuer/nextrss/data/RoomLocalStoreContractTest.kt">
+        <error line="17" column="57" source="standard:argument-list-wrapping" />
+        <error line="17" column="111" source="standard:argument-list-wrapping" />
+        <error line="17" column="121" source="standard:max-line-length" />
+        <error line="17" column="138" source="standard:argument-list-wrapping" />
+    </file>
+</baseline>

@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<baseline version="1.0">
+    <file name="src/main/kotlin/de/drehtuer/nextrss/nextcloud/Dtos.kt">
+        <error line="83" column="51" source="standard:function-signature" />
+        <error line="83" column="66" source="standard:argument-list-wrapping" />
+        <error line="83" column="84" source="standard:argument-list-wrapping" />
+        <error line="83" column="114" source="standard:argument-list-wrapping" />
+        <error line="83" column="120" source="standard:max-line-length" />
+        <error line="83" column="136" source="standard:argument-list-wrapping" />
+    </file>
+    <file name="src/main/kotlin/de/drehtuer/nextrss/nextcloud/Nextcloud.kt">
+        <error line="123" column="36" source="standard:parameter-list-wrapping" />
+        <error line="123" column="62" source="standard:parameter-list-wrapping" />
+        <error line="123" column="105" source="standard:parameter-list-wrapping" />
+        <error line="123" column="109" source="standard:class-signature" />
+        <error line="123" column="121" source="standard:max-line-length" />
+        <error line="130" column="19" source="standard:argument-list-wrapping" />
+        <error line="130" column="27" source="standard:argument-list-wrapping" />
+        <error line="130" column="28" source="standard:argument-list-wrapping" />
+        <error line="130" column="39" source="standard:argument-list-wrapping" />
+        <error line="130" column="49" source="standard:argument-list-wrapping" />
+        <error line="130" column="57" source="standard:argument-list-wrapping" />
+        <error line="130" column="74" source="standard:argument-list-wrapping" />
+        <error line="130" column="90" source="standard:argument-list-wrapping" />
+        <error line="130" column="105" source="standard:argument-list-wrapping" />
+        <error line="130" column="121" source="standard:max-line-length" />
+        <error line="135" column="35" source="standard:function-literal" />
+        <error line="135" column="50" source="standard:argument-list-wrapping" />
+        <error line="135" column="58" source="standard:argument-list-wrapping" />
+        <error line="135" column="59" source="standard:argument-list-wrapping" />
+        <error line="135" column="84" source="standard:argument-list-wrapping" />
+        <error line="135" column="99" source="standard:argument-list-wrapping" />
+        <error line="135" column="115" source="standard:argument-list-wrapping" />
+        <error line="135" column="118" source="standard:argument-list-wrapping" />
+        <error line="135" column="119" source="standard:argument-list-wrapping" />
+        <error line="135" column="121" source="standard:max-line-length" />
+        <error line="135" column="131" source="standard:function-literal" />
+        <error line="167" column="22" source="standard:binary-expression-wrapping" />
+        <error line="167" column="38" source="standard:argument-list-wrapping" />
+        <error line="167" column="52" source="standard:argument-list-wrapping" />
+        <error line="167" column="74" source="standard:binary-expression-wrapping" />
+        <error line="167" column="102" source="standard:argument-list-wrapping" />
+        <error line="167" column="121" source="standard:max-line-length" />
+        <error line="167" column="122" source="standard:argument-list-wrapping" />
+        <error line="167" column="126" source="standard:argument-list-wrapping" />
+        <error line="167" column="127" source="standard:argument-list-wrapping" />
+        <error line="172" column="20" source="standard:argument-list-wrapping" />
+        <error line="172" column="76" source="standard:argument-list-wrapping" />
+        <error line="172" column="100" source="standard:argument-list-wrapping" />
+        <error line="172" column="121" source="standard:max-line-length" />
+        <error line="172" column="125" source="standard:argument-list-wrapping" />
+    </file>
+    <file name="src/test/kotlin/de/drehtuer/nextrss/nextcloud/DtoMappingTest.kt">
+        <error line="46" column="22" source="standard:argument-list-wrapping" />
+        <error line="46" column="47" source="standard:argument-list-wrapping" />
+        <error line="46" column="76" source="standard:argument-list-wrapping" />
+        <error line="46" column="105" source="standard:argument-list-wrapping" />
+        <error line="46" column="120" source="standard:argument-list-wrapping" />
+        <error line="46" column="121" source="standard:max-line-length" />
+        <error line="46" column="127" source="standard:argument-list-wrapping" />
+        <error line="46" column="130" source="standard:argument-list-wrapping" />
+        <error line="46" column="131" source="standard:argument-list-wrapping" />
+        <error line="46" column="132" source="standard:argument-list-wrapping" />
+        <error line="46" column="133" source="standard:argument-list-wrapping" />
+        <error line="46" column="134" source="standard:argument-list-wrapping" />
+        <error line="51" column="121" source="standard:max-line-length" />
+        <error line="55" column="64" source="standard:argument-list-wrapping" />
+        <error line="55" column="107" source="standard:argument-list-wrapping" />
+        <error line="70" column="35" source="standard:argument-list-wrapping" />
+        <error line="70" column="42" source="standard:argument-list-wrapping" />
+        <error line="70" column="50" source="standard:argument-list-wrapping" />
+        <error line="70" column="53" source="standard:argument-list-wrapping" />
+        <error line="70" column="70" source="standard:argument-list-wrapping" />
+        <error line="70" column="75" source="standard:argument-list-wrapping" />
+        <error line="70" column="87" source="standard:argument-list-wrapping" />
+        <error line="70" column="90" source="standard:argument-list-wrapping" />
+        <error line="70" column="98" source="standard:argument-list-wrapping" />
+        <error line="70" column="101" source="standard:argument-list-wrapping" />
+        <error line="70" column="118" source="standard:argument-list-wrapping" />
+        <error line="70" column="121" source="standard:max-line-length" />
+        <error line="70" column="123" source="standard:argument-list-wrapping" />
+        <error line="70" column="135" source="standard:argument-list-wrapping" />
+        <error line="70" column="136" source="standard:argument-list-wrapping" />
+        <error line="70" column="137" source="standard:argument-list-wrapping" />
+        <error line="77" column="35" source="standard:argument-list-wrapping" />
+        <error line="77" column="42" source="standard:argument-list-wrapping" />
+        <error line="77" column="50" source="standard:argument-list-wrapping" />
+        <error line="77" column="58" source="standard:argument-list-wrapping" />
+        <error line="77" column="68" source="standard:argument-list-wrapping" />
+        <error line="77" column="71" source="standard:argument-list-wrapping" />
+        <error line="77" column="79" source="standard:argument-list-wrapping" />
+        <error line="77" column="87" source="standard:argument-list-wrapping" />
+        <error line="77" column="99" source="standard:argument-list-wrapping" />
+        <error line="77" column="113" source="standard:argument-list-wrapping" />
+        <error line="77" column="114" source="standard:argument-list-wrapping" />
+        <error line="77" column="115" source="standard:argument-list-wrapping" />
+        <error line="77" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="src/test/kotlin/de/drehtuer/nextrss/nextcloud/ErrorMappingTest.kt">
+        <error line="60" column="121" source="standard:max-line-length" />
+        <error line="60" column="143" source="standard:function-signature" />
+    </file>
+    <file name="src/test/kotlin/de/drehtuer/nextrss/nextcloud/NextcloudLoginFlowServiceTest.kt">
+        <error line="22" column="46" source="standard:argument-list-wrapping" />
+        <error line="22" column="80" source="standard:argument-list-wrapping" />
+        <error line="22" column="110" source="standard:argument-list-wrapping" />
+        <error line="22" column="121" source="standard:max-line-length" />
+        <error line="22" column="122" source="standard:argument-list-wrapping" />
+        <error line="31" column="27" source="standard:argument-list-wrapping" />
+        <error line="31" column="121" source="standard:max-line-length" />
+        <error line="31" column="152" source="standard:argument-list-wrapping" />
+        <error line="43" column="114" source="standard:function-signature" />
+        <error line="43" column="121" source="standard:max-line-length" />
+        <error line="58" column="26" source="standard:argument-list-wrapping" />
+        <error line="58" column="48" source="standard:argument-list-wrapping" />
+        <error line="58" column="76" source="standard:argument-list-wrapping" />
+        <error line="58" column="101" source="standard:argument-list-wrapping" />
+        <error line="58" column="102" source="standard:argument-list-wrapping" />
+        <error line="58" column="105" source="standard:argument-list-wrapping" />
+        <error line="58" column="121" source="standard:max-line-length" />
+        <error line="58" column="122" source="standard:argument-list-wrapping" />
+        <error line="58" column="125" source="standard:argument-list-wrapping" />
+        <error line="58" column="126" source="standard:argument-list-wrapping" />
+        <error line="102" column="27" source="standard:argument-list-wrapping" />
+        <error line="102" column="121" source="standard:argument-list-wrapping" />
+        <error line="102" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="src/test/kotlin/de/drehtuer/nextrss/nextcloud/NextcloudNewsServiceTest.kt">
+        <error line="42" column="98" source="standard:argument-list-wrapping" />
+        <error line="42" column="119" source="standard:argument-list-wrapping" />
+        <error line="42" column="120" source="standard:max-line-length" />
+        <error line="47" column="22" source="standard:argument-list-wrapping" />
+        <error line="47" column="28" source="standard:argument-list-wrapping" />
+        <error line="47" column="43" source="standard:argument-list-wrapping" />
+        <error line="47" column="56" source="standard:argument-list-wrapping" />
+        <error line="47" column="78" source="standard:argument-list-wrapping" />
+        <error line="47" column="97" source="standard:argument-list-wrapping" />
+        <error line="47" column="100" source="standard:argument-list-wrapping" />
+        <error line="47" column="121" source="standard:max-line-length" />
+        <error line="47" column="138" source="standard:function-literal" />
+        <error line="47" column="139" source="standard:wrapping" />
+        <error line="47" column="159" source="standard:argument-list-wrapping" />
+        <error line="47" column="161" source="standard:argument-list-wrapping" />
+        <error line="47" column="163" source="standard:function-literal" />
+        <error line="47" column="164" source="standard:argument-list-wrapping" />
+    </file>
+</baseline>

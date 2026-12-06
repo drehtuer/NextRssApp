@@ -1,7 +1,9 @@
-# Builds the app and runs the unit tests with coverage, in the same image as the devcontainer's toolchain
-# (ghcr.io/drehtuer/android from github.com/drehtuer/BuildContainers; the devcontainer uses android-emulator, the same
-# layers plus the emulator). A failure here is reproduced locally with the same Gradle command:
-#   devcontainer exec --workspace-folder . ./gradlew coverageReports :app:assembleDebug :app:assembleDebugAndroidTest
+# Runs the static analysis, builds the app and runs the unit tests with coverage, in the same image as the
+# devcontainer's toolchain (ghcr.io/drehtuer/android from github.com/drehtuer/BuildContainers; the devcontainer uses
+# android-emulator, the same layers plus the emulator). A failure here is reproduced locally with the same Gradle
+# command:
+#   devcontainer exec --workspace-folder . ./gradlew ktlintCheck detekt lint coverageReports \
+#     :app:assembleDebug :app:assembleDebugAndroidTest
 name: Build
 
 "on":
@@ -39,7 +41,7 @@ jobs:
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
 
       - name: Build and test with coverage
-        run: ./gradlew coverageReports :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./gradlew ktlintCheck detekt lint coverageReports :app:assembleDebug :app:assembleDebugAndroidTest
 
       - name: Upload test and coverage reports
         if: always()
