@@ -40,8 +40,8 @@ the **Google Pixel 10a** on Android 17. See [README.md](../README.md); the desig
 
 - Build and test only in the devcontainer, never with a toolchain on the host:
   `devcontainer exec --workspace-folder . ./gradlew <tasks>`.
-- CI runs `./gradlew coverageReports :app:assembleDebug :app:assembleDebugAndroidTest` in the same image's toolchain;
-  run that before pushing.
+- CI runs `./gradlew ktlintCheck detekt lint coverageReports :app:assembleDebug :app:assembleDebugAndroidTest` in the
+  same image's toolchain; run that before pushing.
 - Instrumented tests run on the API 37 emulator in the devcontainer (`/dev/kvm` is passed through).
 
 ## Security

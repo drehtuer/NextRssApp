@@ -21,6 +21,26 @@ devcontainer up   --workspace-folder .
 devcontainer exec --workspace-folder . ./gradlew coverageReports :app:assembleDebug
 ```
 
+### Static analysis
+
+CI runs three checks on every module, set up once in the root `build.gradle.kts`:
+
+```sh
+devcontainer exec --workspace-folder . ./gradlew ktlintCheck detekt lint
+```
+
+- **ktlint** checks the formatting, with the style in `.editorconfig`; `./gradlew ktlintFormat` fixes what it can.
+- **detekt** checks the Kotlin code for complexity, likely bugs and naming: the default rules plus the overrides in
+  `config/detekt/detekt.yml`. Its copies of the formatting rules are off, so that ktlint alone decides on formatting.
+- **Android lint** checks `:app` and `:data` against the platform. Warnings fail the build like errors, and `:app` also
+  lints the modules it depends on. The checks that only report a newer version of a dependency, of the Android Gradle
+  plugin or of Gradle are off: they would fail a build that changed nothing, and updates are Renovate's job.
+
+The findings that were already in the code when the checks were added are recorded in baseline files next to each
+module's build file (`ktlint-baseline.xml`, `detekt-baseline.xml`, `lint-baseline.xml`) and are not reported again;
+anything new fails the build. Fix what a baseline lists and then shrink it with `ktlintGenerateBaseline`,
+`detektBaseline` or `updateLintBaseline`, but never regenerate a baseline to make a new finding go away.
+
 ## Documentation
 
 - [Architecture](doc/architecture.md): modules, state machines, and the transitions between the screens.
