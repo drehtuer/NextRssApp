@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      image: ghcr.io/drehtuer/android:latest@sha256:e632034052f91d5a8ce81c3bfe84b5879fc00d222074ea200c894668f42c3cc4
+      image: ghcr.io/drehtuer/android:latest@sha256:0aa434704cfe4b7e7e3a4e7ed6b61c22558f9ec2641b7a44211ed9c616a9bae3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
