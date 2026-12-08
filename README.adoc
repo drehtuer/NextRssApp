@@ -1,0 +1,67 @@
+= NextRssApp
+ifndef::env-github[]
+include::doc/.attributes-page.adoc[]
+endif::[]
+
+image:https://github.com/drehtuer/NextRssApp/actions/workflows/build.yml/badge.svg[Build,link=https://github.com/drehtuer/NextRssApp/actions/workflows/build.yml]
+image:https://img.shields.io/github/license/drehtuer/NextRssApp[License: GPL-3.0,link=LICENSE]
+
+____
+An RSS reader for Android that uses https://github.com/nextcloud/news[Nextcloud News] as its backend.
+____
+
+Feeds are subscribed and organized in Nextcloud; the app shows the unread entries, in the app and in a home-screen
+widget, and marks them read on the server, so the read state is the same on every device. Images, webcomics in
+particular, are rendered natively instead of in a web view.
+
+The target device is a Google Pixel 10a on Android 17.
+
+== Building
+
+Builds run in the devcontainer, which uses the shared images of
+https://github.com/drehtuer/BuildContainers[BuildContainers]:
+
+[source,sh]
+----
+devcontainer up   --workspace-folder .
+devcontainer exec --workspace-folder . ./gradlew coverageReports :app:assembleDebug
+----
+
+=== Static analysis
+
+CI runs three checks on every module, set up once in the root `build.gradle.kts`:
+
+[source,sh]
+----
+devcontainer exec --workspace-folder . ./gradlew ktlintCheck detekt lint
+----
+
+* *ktlint* checks the formatting, with the style in `.editorconfig`; `./gradlew ktlintFormat` fixes what it can.
+* *detekt* checks the Kotlin code for complexity, likely bugs and naming: the default rules plus the overrides in
+`config/detekt/detekt.yml`. Its copies of the formatting rules are off, so that ktlint alone decides on formatting.
+* *Android lint* checks `:app` and `:data` against the platform. Warnings fail the build like errors, and `:app` also
+lints the modules it depends on. The checks that only report a newer version of a dependency, of the Android Gradle
+plugin or of Gradle are off: they would fail a build that changed nothing, and updates are Renovate's job.
+
+The findings that were already in the code when the checks were added are recorded in baseline files next to each
+module's build file (`ktlint-baseline.xml`, `detekt-baseline.xml`, `lint-baseline.xml`) and are not reported again;
+anything new fails the build. Fix what a baseline lists and then shrink it with `ktlintGenerateBaseline`,
+`detektBaseline` or `updateLintBaseline`, but never regenerate a baseline to make a new finding go away.
+
+== Documentation
+
+* xref:doc/architecture.adoc[Architecture]: modules, state machines, and the transitions between the screens.
+* xref:doc/nextcloud.adoc[Nextcloud adapter]: login with Login Flow v2, and sync with the News API.
+* xref:doc/android.adoc[Android adapter]: wiring, background work, screens, widget and credential storage.
+* xref:doc/database.adoc[Database]: tables, queries and transactions of the local database.
+
+== Planning
+
+The design, specifications and tasks are kept with https://github.com/Fission-AI/OpenSpec[OpenSpec] in
+link:openspec/[openspec/].
+
+== License
+
+NextRssApp is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+See link:LICENSE[LICENSE].

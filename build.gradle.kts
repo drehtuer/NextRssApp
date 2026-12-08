@@ -26,7 +26,7 @@ tasks.register("coverageReports") {
     )
 }
 
-// Static analysis for every module (README.md, "Static analysis"): ktlint for formatting,
+// Static analysis for every module (README.adoc, "Static analysis"): ktlint for formatting,
 // detekt for everything else in the Kotlin code, and Android lint for what only knows the platform.
 //
 // Each tool records the findings that were already there when it was switched on in a baseline file
