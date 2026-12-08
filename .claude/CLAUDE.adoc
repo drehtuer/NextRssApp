@@ -18,15 +18,17 @@ between Android APIs and `:domain` and contain no decisions of their own.
 link:../doc/[doc/], each linked from xref:../README.adoc[README.adoc]. A new document includes
 `doc/.attributes-page.adoc` in its header, like the others. The OpenSpec artifacts in `openspec/` stay Markdown, as
 OpenSpec requires, and so does `.claude/CLAUDE.md`, which only imports this file.
-* Links between documents are cross-references (`xref:architecture.adoc#login[login state machine]`), links to
+* Links between documents are cross-references (`+xref:architecture.adoc#login[login state machine]+`), links to
 anything else are `link:` macros. Diagrams are https://mermaid.js.org/[Mermaid] in `[source,mermaid]` blocks, which
 GitHub renders.
 * Code and documentation change together: a change that alters behaviour, a state machine, a screen transition, a
 request or the database schema updates the matching document in the same commit.
 * The documents describe the code as it is. When they disagree, fix the document; `openspec/` holds the plan.
-* Every AsciiDoc file must render without a warning. CI checks this in `.github/workflows/docs-check.yml` (managed by
-ansible-github), in the BuildContainers `docs` image; run the same check before pushing:
-`docker run --rm -v "$PWD:/w" -w /w ghcr.io/drehtuer/docs asciidoctor --failure-level WARN --safe-mode safe -o /dev/null README.adoc doc/*.adoc`.
+* Every AsciiDoc file, this one included, must render without a warning. CI checks this in
+`.github/workflows/docs-check.yml` (managed by ansible-github), in the BuildContainers `docs` image, but its default
+pathspec only covers the top-level `*.adoc`, that is `README.adoc`, until ansible-github is configured to check
+`doc/*.adoc` and `.claude/*.adoc` as well. Check every file locally before pushing:
+`+for f in README.adoc .claude/*.adoc doc/*.adoc; do docker run --rm -v "$PWD:/w" -w /w ghcr.io/drehtuer/docs asciidoctor --failure-level WARN --safe-mode safe -o /dev/null "$f" || break; done+`.
 * The remaining Markdown is linted with markdownlint-cli2 (rules in `.markdownlint.yaml`, relaxed for OpenSpec's
 format in `openspec/.markdownlint.yaml`). CI runs it in `.github/workflows/markdown.yml`; run it before pushing:
 `devcontainer exec --workspace-folder . npx markdownlint-cli2@0.24.2`.

@@ -4,7 +4,7 @@ include::doc/.attributes-page.adoc[]
 endif::[]
 
 image:https://github.com/drehtuer/NextRssApp/actions/workflows/build.yml/badge.svg[Build,link=https://github.com/drehtuer/NextRssApp/actions/workflows/build.yml]
-link:LICENSE[image:https://img.shields.io/github/license/drehtuer/NextRssApp[License: GPL-3.0\]]
+image:https://img.shields.io/github/license/drehtuer/NextRssApp[License: GPL-3.0,link=LICENSE]
 
 ____
 An RSS reader for Android that uses https://github.com/nextcloud/news[Nextcloud News] as its backend.
