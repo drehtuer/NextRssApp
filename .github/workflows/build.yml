@@ -31,7 +31,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       # Robolectric downloads its Android runtime outside Gradle, and Maven Central rate-limits that download. Its
       # cache is keyed on Java's user.home, which in the container is /home/builder, not $HOME.
