@@ -2,11 +2,11 @@
 
 ## Context
 
-This change builds on the MVP as it is implemented (see `add-mvp-reader/design.md` and `doc/architecture.adoc`, `doc/database.adoc`, `doc/nextcloud.adoc`). The parts phase 2 touches:
+This change builds on the MVP as it is implemented (see `add-mvp-reader/design.md` and `doc/architecture.adoc`, `doc/android.adoc`, `doc/database.adoc`, `doc/nextcloud.adoc`). The parts phase 2 touches:
 
 - **`:domain`.** `EntryStore` exposes only `unreadEntries()`. `markRead` deletes the item row and queues a `READ` op. `PendingOp.Op` has only `READ`. `reconcile()` builds a `SyncPlan` from feeds and unread items, and skips every item that has a pending op.
 - **`:data`.** Room is at schema 1, with the tables `feeds`, `items` (already with `unread` and `starred` columns, and `unread` always 1) and `pending_ops`. `pending_ops` has `itemId` as its primary key, so one op per item. The only DataStore holds the encrypted credentials.
-- **`:nextcloud`.** It calls `GET /feeds`, `GET /items?type=3&getRead=false&batchSize=-1` and `PUT /items/read/multiple`. `toUnreadItems()` drops read items. It does not call `GET /folders`.
+- **`:nextcloud`.** It calls `GET /feeds`, `GET /items?type=3&getRead=false&batchSize=-1` and `PUT /items/read/multiple`. The News app routes `read/multiple` with `PUT` only under v1-2; under v1-3 it is `POST`, so the MVP's call does not match a route (see Risks). `toUnreadItems()` drops read items. It does not call `GET /folders`.
 - **`:app`.** The routes are `EntriesRoute` and `EntryRoute(itemId)`. `NextRssWidget` renders one shared `WidgetState` flow for all widget instances. `PushReadsWorker` runs as the unique work `"push-reads"`.
 
 The project rules still apply. Every decision goes in `:domain`, and Android-facing classes stay thin. Work is test-first. Every state machine is tested exhaustively. The docs change in the same commit as the behaviour.
@@ -74,7 +74,7 @@ The project rules still apply. Every decision goes in `:domain`, and Android-fac
 
 - **Latest value per (item, kind) wins.** Reading, then starring, are two rows and both are delivered. Reading, then marking unread, is one row holding the later value.
 - **No cancellation.** The MVP design planned "READ then UNREAD = nothing". That cancellation is wrong when the READ is already in flight: the server applies the READ, the pusher then deletes the cancelled row, and the user's UNREAD is lost. Instead the newer op replaces the older row with a new `createdAt`. The pusher removes only the exact ops it sent (`itemId`, `kind`, `value`, `createdAt`), as it does today, so the newer op stays queued and goes out next. Redundant deliveries are idempotent on the server.
-- **Delivery.** `StateChangePusher` replaces `ReadMarkPusher`. It groups the ops into up to four requests, which run in a fixed order: `read`, `unread`, `star`, `unstar` (`PUT /items/{read,unread,star,unstar}/multiple` with `{"itemIds":[…]}`, News API v1-3). After each successful request it removes the ops of that request. The first failure stops delivery and fails the sync, as the MVP does. Ops already confirmed are not sent again.
+- **Delivery.** `StateChangePusher` replaces `ReadMarkPusher`. It groups the ops into up to four requests, which run in a fixed order: `read`, `unread`, `star`, `unstar` (`POST /items/{read,unread,star,unstar}/multiple` with `{"itemIds":[…]}`, News API v1-3). After each successful request it removes the ops of that request. The first failure stops delivery and fails the sync, as the MVP does. Ops already confirmed are not sent again.
 - **Reconciliation.** `reconcile()` no longer skips items that have pending ops. It upserts them with the pending value overriding the server's value for that kind, so a starred-but-undelivered entry stays starred and the server's other fields (title, body) are still updated. Items with a pending op are never deleted, even outside the window. They leave on the first sync after delivery.
 - **Use cases.** `MarkRead`, `MarkUnread` and `SetStarred` in `:domain` call `EntryStore.setRead(itemId, read, at)` and `EntryStore.setStarred(itemId, starred, at)`. Each of these is one Room transaction that updates the flag and upserts the op. `onChanged` then starts the prompt delivery and updates the widgets.
 - **Worker.** `PushReadsWorker` becomes `PushChangesWorker`, unique work `"push-changes"`, with the same policy and constraints as before. `NextRssWorkerFactory` also maps the old class name, so a `"push-reads"` request that is still queued in WorkManager's database during the update still runs.
@@ -142,7 +142,7 @@ The project rules still apply. Every decision goes in `:domain`, and Android-fac
 ### 9. Configurable widgets
 
 - `widget_info.xml` gains `android:configure` pointing at `WidgetConfigActivity` and `android:widgetFeatures="reconfigurable"`. `configuration_optional` is deliberately left out, because the spec asks for the choice on placement.
-- `WidgetConfigActivity` is a Compose activity that shows the state choice (Unread / Starred) and the same `sourceTree` as the drawer, without counts. It always finishes with `RESULT_OK`. Cancelling stores the default list, because a `RESULT_CANCELED` would make the launcher drop the widget, and the spec says to place it with all unread.
+- `WidgetConfigActivity` is a Compose activity that shows the state choice (Unread / Starred) and the same `sourceTree` as the drawer, without counts. It always finishes with `RESULT_OK`, because a `RESULT_CANCELED` would make the launcher drop a widget being placed. Cancelling stores nothing. A new widget has no entry in `widgetLists` yet, so it shows the default, all unread. A widget being reconfigured keeps the list it has.
 - `NextRssWidget.provideGlance(context, id)` gets the instance's `appWidgetId` and combines `settings.widgetLists[appWidgetId]` (default: all unread), `store.entries(list)`, the folder and feed titles and the sync status. `widgetState()` in `:domain` then builds the state, which gains `title` and the empty kind. `NextRssWidgetReceiver.onDeleted` removes the instance's entry from the settings.
 - **Header:** the list title opens `MainActivity` with the widget's list. `MainActivity` stores it as `appList`, so the app shows that list. The refresh button does the same as before.
 - **Updates:** any change to entries, folders, feeds, settings or the sync status triggers `updateAll()`, as `WidgetUpdates` does today. Each instance recomputes its own list.
@@ -180,7 +180,7 @@ The phase 2 rows of the screen inventory (`add-mvp-reader/design.md` §13) go to
 
 ## Risks / Trade-offs
 
-- [The `star`/`unstar`/`unread` multiple endpoints with `itemIds` are taken from the News API v1-3 documentation, not yet observed on the instance.] → `:nextcloud` tests them against MockWebServer with the documented shapes. Before the change is done, one star and one unstar are checked on the instance and in the Nextcloud web UI (tasks).
+- [The four multiple endpoints were checked against the News API v1-3 documentation (`docs/development/api/api-v1-3.md`) and the News app's `appinfo/routes.php`, not yet against the instance.] Under v1-3 all four are `POST` with `{"itemIds":[…]}`; `PUT` is routed only under v1-2, with the old body for star. The MVP's `PUT` on v1-3 therefore matches no route. → `:nextcloud` tests the method, path and body of all four against MockWebServer, and task 5.3 moves `read` to `POST` if the MVP fix has not done so already. Before the change is done, one star, one unstar and one mark unread are checked on the instance and in the Nextcloud web UI (tasks).
 - [Three item requests per sync instead of one.] → The two new ones are bounded: 200 items, and the starred set, which is usually small. Incremental sync in phase 3 removes the repetition.
 - [The Read list contains only the 200 newest items.] → This is by design (proposal), and the empty state and docs say "recently read". Phase 3's incremental sync can widen it.
 - [The SQL query and `EntryList.matches()` drift apart.] → A shared contract test runs against both (§1).

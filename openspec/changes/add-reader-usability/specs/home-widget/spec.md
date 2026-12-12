@@ -85,11 +85,15 @@ When the user places a widget, the app SHALL ask which list it shows: the state 
 - **THEN** only "all feeds" can be chosen as the source, because no folders or feeds are known yet
 
 ### Requirement: Changing the widget's list
-The user SHALL be able to change the list of a placed widget through the launcher's widget settings, with the same choice as when placing it. The widget SHALL show the new list at once.
+The user SHALL be able to change the list of a placed widget through the launcher's widget settings, with the same choice as when placing it, preselecting the widget's current list. The widget SHALL show the new list at once. Cancelling SHALL keep the widget's current list.
 
 #### Scenario: Reconfigure a widget
 - **WHEN** the user opens a widget's settings and switches it from Unread to Starred
 - **THEN** the widget shows the starred entries of its source
+
+#### Scenario: Cancel reconfiguring a widget
+- **WHEN** a widget shows the starred entries of the feed "Example Comic" and the user opens its settings and cancels
+- **THEN** the widget still shows the starred entries of "Example Comic"
 
 ### Requirement: Widget whose source disappeared
 When a widget's folder or feed no longer exists after a sync, the widget SHALL switch to all feeds, keep its state filter and name the new source in its header.

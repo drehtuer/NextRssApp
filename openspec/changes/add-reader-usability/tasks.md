@@ -28,13 +28,13 @@ Every task is test-first: write the tests from the spec scenarios, watch them fa
 - [ ] 4.1 Tests, then implement `EntryPagerSession`: a snapshot taken from `entryIds(list)`, with a fallback to `[itemId]`; the start index; `onSettled(page)`, which marks read unless the item is kept unread; and `onMarkUnread`. Split `OpenEntry` into `LoadEntry` and the session's mark-read decision. Verify the tests for every "Swipe between entries" and "Mark read on open" scenario.
 - [ ] 4.2 Tests, then implement the `ImmersiveMode` state machine (Off, Hidden, Shown × Toggle, TapContent, Scroll, Leave). Verify a test for each of the 12 (state, event) pairs, the ignored ones included, and for the start state from the preference.
 - [ ] 4.3 Tests, then extend `widgetState()` with the widget's `EntryList`, title, empty kind and star markers. Verify the tests for the home-widget "Widget states" and "Header name" scenarios.
-- [ ] 4.4 Add the entry pager and immersive-mode state machines to `doc/architecture.adoc` as Mermaid diagrams. Verify that it renders without warnings.
+- [ ] 4.4 Add the entry pager and immersive-mode state machines to `doc/architecture.adoc` as Mermaid diagrams, and replace "runs `OpenEntry` once" in the entry view section of `doc/android.adoc` with `LoadEntry` and the session's mark-read decision. Verify that both render without warnings.
 
 ## 5. Nextcloud client (`:nextcloud`)
 
 - [ ] 5.1 Tests against MockWebServer, then implement `GET /folders` and its DTO, and `toItems()` keeping `unread`. Verify that deserialization tests cover folders and read items.
 - [ ] 5.2 Tests against MockWebServer, then implement the item requests for recent (`type=3&getRead=true&batchSize=200`) and starred (`type=2&getRead=true&batchSize=-1`) items. Verify that the tests assert the exact query parameters.
-- [ ] 5.3 Tests against MockWebServer, then implement `PUT /items/{unread,star,unstar}/multiple` with `{"itemIds":[…]}`, using the same error mapping as `read`. Verify the request body and method, and the 401 mapping.
+- [ ] 5.3 Tests against MockWebServer, then implement `POST /items/{unread,star,unstar}/multiple` with `{"itemIds":[…]}`, using the same error mapping as `read`, and send `read/multiple` with `POST` too if the MVP still sends `PUT` (v1-3 routes these four only for `POST`). Verify that the tests assert `POST`, the path and the body for all four, and the 401 mapping.
 - [ ] 5.4 Update `doc/nextcloud.adoc` with the new requests. Verify that it renders without warnings.
 
 ## 6. Persistence (`:data`)
@@ -47,6 +47,7 @@ Every task is test-first: write the tests from the spec scenarios, watch them fa
 ## 7. App wiring and background work (`:app`)
 
 - [ ] 7.1 Tests, then wire the new stores, the use cases and `StateChangePusher` in `AppContainer`. Rename `PushReadsWorker` to `PushChangesWorker` (unique work `"push-changes"`), and make the factory map the old class name too. Verify the work-testing tests that a star while online enqueues the push, and that a queued old-name request runs.
+- [ ] 7.3 Update the wiring and background work sections of `doc/android.adoc`: the new stores and use cases in `AppContainer`, `PushChangesWorker`, `"push-changes"` and `StateChangePusher` in place of `PushReadsWorker`, `"push-reads"` and `ReadMarkPusher`, and `EntryRoute(itemId, list)` with the row and header deep links. Verify that it renders without warnings.
 - [ ] 7.2 Tests, then route `EntryRoute(itemId, list)`, and the widget deep links for row and header (design §10). Verify Robolectric navigation tests that Back from a row deep link leads to the app's list, and that a header deep link sets `appList`.
 
 ## 8. App UI (`:app`)
@@ -55,13 +56,13 @@ Every task is test-first: write the tests from the spec scenarios, watch them fa
 - [ ] 8.2 Tests, then implement the entry pager (`HorizontalPager`, `beyondViewportPageCount = 0`, `SavedStateHandle` snapshot) in place of the single entry screen. Verify the Compose UI tests: swipe to the next and previous entry, the end of the list, and that only the settled page is marked read.
 - [ ] 8.3 Tests, then implement the top-bar actions: star/unstar, mark unread, share (`ACTION_SEND` chooser) and open in browser. Hide share and open in browser when there is no link. Verify the Compose UI tests for each action and the Robolectric intent assertions.
 - [ ] 8.4 Tests, then implement immersive mode on top of `ImmersiveMode`: toggle, tap to show, hide on scroll, and bars restored on leave. Verify the Robolectric tests of the `WindowInsetsControllerCompat` calls, and the Compose test that a tap on a link opens it without toggling the bars.
-- [ ] 8.5 Update `doc/architecture.adoc`: the screens, the transition table and the completeness check. Verify that it renders without warnings.
+- [ ] 8.5 Update `doc/architecture.adoc` (the screens, the transition table and the completeness check) and the screens section of `doc/android.adoc` (the drawer, the filter control, the entry pager, the entry view actions, immersive mode). Verify that both render without warnings.
 
 ## 9. Widgets (`:app`)
 
-- [ ] 9.1 Tests, then implement `WidgetConfigActivity`: the state and source choice, all unread preselected, `RESULT_OK` also on cancel, and only "All feeds" while logged out. Add `android:configure` and `widgetFeatures="reconfigurable"` to `widget_info.xml`. Verify the Robolectric tests for choose, cancel and logged out.
+- [ ] 9.1 Tests, then implement `WidgetConfigActivity`: the state and source choice, all unread preselected on placement and the current list on reconfiguration, `RESULT_OK` also on cancel with nothing stored, and only "All feeds" while logged out. Add `android:configure` and `widgetFeatures="reconfigurable"` to `widget_info.xml`. Verify the Robolectric tests for choose, cancel on placement (all unread), cancel on reconfiguration (current list kept) and logged out.
 - [ ] 9.2 Tests, then make `NextRssWidget` per instance: the `appWidgetId`, the stored list (all unread by default), the header title and the star markers. `onDeleted` removes the instance's settings. Verify the glance-appwidget-testing tests for two instances with different lists.
-- [ ] 9.3 Update the widget section of `doc/architecture.adoc`. Verify that it renders without warnings.
+- [ ] 9.3 Update the widget sections of `doc/architecture.adoc` and `doc/android.adoc`: one list per instance instead of the shared `container.widgetState`, the configuration activity, and `onDeleted`. Verify that both render without warnings.
 
 ## 10. Visual design (Claude Design)
 
@@ -72,9 +73,9 @@ Every task is test-first: write the tests from the spec scenarios, watch them fa
 
 - [ ] 11.1 Run `./gradlew ktlintCheck detekt lint coverageReports :app:assembleDebug :app:assembleDebugAndroidTest` and `./gradlew connectedDebugAndroidTest` on the API 37 emulator. Verify that all pass, and that the new `:domain` and `:nextcloud` code is covered on its lines and branches.
 - [ ] 11.2 On the Pixel 10a, update over the MVP build with read-marks queued offline. Verify that the migration keeps them, and that they arrive on the server after the next sync.
-- [ ] 11.3 On the Pixel 10a against the user's instance: star, unstar and mark unread an entry, and confirm each in the Nextcloud web UI. Star an entry in the web UI, refresh, and confirm that it appears under Starred on the phone.
+- [ ] 11.3 On the Pixel 10a against the user's instance: read, star, unstar and mark unread an entry, and confirm each in the Nextcloud web UI. Star an entry in the web UI, refresh, and confirm that it appears under Starred on the phone.
 - [ ] 11.4 On the Pixel 10a, swipe through a folder list in immersive mode. Verify that the edge back gesture still works, that the system bars come back after leaving, and that the swiped entries are read on the server.
-- [ ] 11.5 On the Pixel 10a, place two widgets (all unread, and one feed's starred), reconfigure one from the launcher, and remove that feed in Nextcloud and refresh. Verify that each widget shows its own list, and that the removed feed's widget falls back to all feeds.
+- [ ] 11.5 On the Pixel 10a, place two widgets (all unread, and one feed's starred), reconfigure one from the launcher, open the settings of the other and cancel, and remove that feed in Nextcloud and refresh. Verify that each widget shows its own list, that cancelling kept the list, and that the removed feed's widget falls back to all feeds with Starred kept.
 
 ## Workflow follow-up
 

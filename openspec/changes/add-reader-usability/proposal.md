@@ -37,14 +37,14 @@ These capabilities are defined by the in-flight change `add-mvp-reader`. They re
 - `entry-list`: the list shows the chosen filter and source instead of only unread entries. Adds the drawer, the filter control, row styles for read and starred entries, and empty states for each filter.
 - `entry-view`: adds star/unstar, mark unread, swiping between entries, open in browser, share and the immersive reading mode. "Mark read on open" now also applies to entries reached by swiping. An entry you marked unread is not marked read again while you are still looking at it.
 - `feed-sync`: the read-mark queue becomes a queue of state changes (read, unread, star, unstar). Sync also downloads folders, the newest 200 items and all starred items, and keeps read entries inside that window.
-- `home-widget`: each widget has its own list, chosen when it is placed and changeable later. The header shows the list's name. A widget whose folder or feed no longer exists falls back to all unread entries.
+- `home-widget`: each widget has its own list, chosen when it is placed and changeable later. The header shows the list's name. A widget whose folder or feed no longer exists falls back to all feeds and keeps its state filter.
 
 ## Impact
 
 - `:domain`: an entry filter model and its matching rules; star/unread use cases; a state-change queue with ops READ, UNREAD, STAR and UNSTAR; reconciliation over unread, recent and starred items, which keeps the values of pending ops; an entry-view pager model; a per-widget configuration model.
-- `:nextcloud`: `GET /folders`; `GET /items` with `getRead=true` (newest 200) and `type=2` (starred); `PUT /items/{unread,star,unstar}/multiple`.
+- `:nextcloud`: `GET /folders`; `GET /items` with `getRead=true` (newest 200) and `type=2` (starred); `POST /items/{unread,star,unstar}/multiple`, and `POST` for `read/multiple` too: v1-3 routes these four only for `POST`, while the MVP sends `PUT`.
 - `:data`: Room schema version 2, with a `folders` table and `pending_ops` keyed by item and kind (read or starred), plus a migration from version 1; queries per filter and source, and unread counts; DataStore keys for the chosen filter, the immersive mode and the per-widget configuration.
 - `:app`: a navigation drawer and filter control in the entry list; a horizontal pager and new actions in the entry view; immersive mode through `WindowInsetsControllerCompat`; a widget configuration activity (`android:configure`, reconfigurable); share and browser intents.
 - Visual design: the phase 2 rows of the screen inventory go to Claude Design as a handoff, like phase 1. Until it arrives, the UI is built from the existing theme components.
-- Docs: `doc/architecture.adoc` (screens, transitions, entry-view and widget states), `doc/database.adoc` (schema 2, migration), `doc/nextcloud.adoc` (new requests).
+- Docs: `doc/architecture.adoc` (screens, transitions, entry-view and widget states), `doc/android.adoc` (wiring, the push worker, routes and deep links, the entry pager, the per-instance widget and its configuration activity), `doc/database.adoc` (schema 2, migration), `doc/nextcloud.adoc` (new requests).
 - No new third-party libraries are planned. The pager comes from Compose Foundation, the drawer from Material 3.
