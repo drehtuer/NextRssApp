@@ -5,7 +5,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.drehtuer.nextrss.domain.account.AccountState
 import de.drehtuer.nextrss.domain.account.Credentials
@@ -39,8 +38,11 @@ class DeepLinkTest {
         container.account.state.first { it != AccountState.Loading }
         container.account.loggedIn(Credentials("https://cloud.example.org", "reader", "app-password"))
         val feed = Feed(1, "Example Comic", "https://example.org/rss", null, null)
-        fun item(id: Long, title: String) = Item(id, 1, title, null, null, 1_764_000_000 + id, "<p>Body of $title</p>", null, null, false)
-        container.localStore.apply(SyncPlan(listOf(feed), itemsToUpsert = listOf(item(10, "Episode 42"), item(11, "Episode 41"))))
+        fun item(id: Long, title: String) =
+            Item(id, 1, title, null, null, 1_764_000_000 + id, "<p>Body of $title</p>", null, null, false)
+        container.localStore.apply(
+            SyncPlan(listOf(feed), itemsToUpsert = listOf(item(10, "Episode 42"), item(11, "Episode 41"))),
+        )
     }
 
     @After
@@ -55,13 +57,18 @@ class DeepLinkTest {
 
     @Test
     fun theWidgetIntentOpensTheEntryAndBackLeadsToTheList() {
-        ActivityScenario.launch<MainActivity>(EntryIntents.open(context, 10)).use {
+        ActivityScenario.launch<MainActivity>(EntryIntents.open(context, 10)).use { scenario ->
             waitFor("Body of Episode 42")
 
-            Espresso.pressBack()
+            // Back goes through the activity's dispatcher, as a back gesture or key does once it reaches the app. An
+            // injected key press would go to whichever window has focus, which on a cold start can still be the
+            // previous app while the opening transition runs, and then the app never sees it.
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
             waitFor("Episode 41")
-            compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodes(hasText("Episode 42")).fetchSemanticsNodes().isEmpty() }
+            compose.waitUntil(timeoutMillis = 10_000) {
+                compose.onAllNodes(hasText("Episode 42")).fetchSemanticsNodes().isEmpty()
+            }
         }
     }
 }
