@@ -188,7 +188,7 @@ A sync is run by `SyncEngine` in `:domain` and uses three News API requests, all
 sequenceDiagram
     participant Engine as SyncEngine
     participant News as News API
-    Engine->>News: PUT /items/read/multiple (queued read-marks)
+    Engine->>News: POST /items/read/multiple (queued read-marks)
     News-->>Engine: 2xx
     Engine->>News: GET /feeds
     News-->>Engine: feeds
@@ -203,7 +203,8 @@ stops the sync and leaves the local entries as they are.
 
 === Deliver read-marks
 
-`PUT /items/read/multiple`, body `{"itemIds": [1, 2, 3]}`. Sent only if read-marks are queued; with an empty queue
+`POST /items/read/multiple`, body `{"itemIds": [1, 2, 3]}`. v1-3 routes this request only for `POST`; `PUT` is the
+v1-2 form and matches no route under v1-3. Sent only if read-marks are queued; with an empty queue
 `ReadMarkPusher` succeeds without a request. On 2xx exactly the ops that were sent are removed from the queue. An op
 queued for the same item in the meantime stays. Marking an item read twice is harmless on the server, so a mark that
 was confirmed but not yet removed (process killed) is simply sent again.

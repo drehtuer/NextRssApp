@@ -44,7 +44,7 @@ The documentation in `doc/` (linked from the README) is kept in sync with the co
 ## 5. Nextcloud client (`:nextcloud`)
 
 - [ ] 5.1 Tests → implement serializable DTOs for News API v1-3 feeds and items and Login Flow v2 responses, and their mapping to domain models; verify deserialization tests with sample JSON captured from the user's instance pass
-- [x] 5.2 Tests → implement the OkHttp client (Basic-auth interceptor, no HTTP cache, HTTPS only) and the Retrofit `NewsService` (`GET /feeds`, `GET /items?type=3&getRead=false&batchSize=-1`, `PUT /items/read/multiple`); verify MockWebServer tests for paths, auth header and request body
+- [x] 5.2 Tests → implement the OkHttp client (Basic-auth interceptor, no HTTP cache, HTTPS only) and the Retrofit `NewsService` (`GET /feeds`, `GET /items?type=3&getRead=false&batchSize=-1`, `POST /items/read/multiple`); verify MockWebServer tests for paths, auth header and request body
 - [x] 5.3 Tests → implement `LoginFlowService` (initiate, poll returning 200 / 404 / expired) and app password revocation (`DELETE /ocs/v2.php/core/apppassword` with `OCS-APIRequest: true`); verify MockWebServer tests for each response
 - [x] 5.4 Tests → implement error mapping (401 → authentication, timeouts and unreachable host → connectivity, TLS failure → connectivity without retrying over HTTP, other codes → server error); verify MockWebServer tests for each case
 

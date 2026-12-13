@@ -48,13 +48,13 @@ class NextcloudNewsServiceTest {
     }
 
     @Test
-    fun `read-marks are sent as one PUT with the item ids`() = runTest {
+    fun `read-marks are sent as one POST with the item ids`() = runTest {
         https.enqueue(code = 200)
 
         assertEquals(ServiceResult.Success(Unit), service.markRead(listOf(10, 11)))
 
         val request = https.takeRequest()
-        assertEquals("PUT", request.method)
+        assertEquals("POST", request.method)
         assertEquals("$api/items/read/multiple", request.url.encodedPath)
         assertEquals("""{"itemIds":[10,11]}""", request.body?.utf8())
         assertEquals("application/json; charset=utf-8", request.headers["Content-Type"])
