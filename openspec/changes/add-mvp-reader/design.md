@@ -165,7 +165,7 @@ Logout: flush `pending_ops` (best effort) → `DELETE /ocs/v2.php/core/apppasswo
 
 ```text
   SyncWorker (unique work "sync", policy KEEP)
-    1. PUSH   pending_ops(READ) --> PUT /items/read/multiple {"itemIds":[...]}
+    1. PUSH   pending_ops(READ) --> POST /items/read/multiple {"itemIds":[...]}
               on 2xx: delete those pending_ops rows
               on failure: abort sync, keep queue, report error
     2. FEEDS  GET /feeds          --> upsert feeds; delete feeds not returned
