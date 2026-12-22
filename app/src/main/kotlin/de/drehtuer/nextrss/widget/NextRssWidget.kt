@@ -19,6 +19,7 @@ import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.CircularProgressIndicator
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
@@ -28,12 +29,14 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
+import androidx.glance.layout.RowScope
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -49,6 +52,9 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import de.drehtuer.nextrss.R
 import de.drehtuer.nextrss.container
+import de.drehtuer.nextrss.domain.entry.EmptyKind
+import de.drehtuer.nextrss.domain.entry.EntrySummary
+import de.drehtuer.nextrss.domain.entry.ListTitle
 import de.drehtuer.nextrss.domain.widget.WidgetState
 import de.drehtuer.nextrss.ui.EntryIntents
 import de.drehtuer.nextrss.ui.MainActivity
@@ -56,11 +62,15 @@ import de.drehtuer.nextrss.ui.theme.DarkColors
 import de.drehtuer.nextrss.ui.theme.LightColors
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
-/** The home-screen widget (design.md §10): all unread entries, with the same sync status as the entry list. */
+/**
+ * The home-screen widget (design.md §9): each instance shows its own list, chosen in [WidgetConfigActivity], with the
+ * same sync status as the entry list.
+ */
 class NextRssWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val states = context.container.widgetState
+        val states = context.container.widgetState(GlanceAppWidgetManager(context).getAppWidgetId(id))
         provideContent {
             val state by states.collectAsState(WidgetState.Loading)
             GlanceTheme(colors = ColorProviders(light = LightColors, dark = DarkColors)) { WidgetContent(state) }
@@ -70,6 +80,13 @@ class NextRssWidget : GlanceAppWidget() {
 
 class NextRssWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget = NextRssWidget()
+
+    /** Removed widgets forget their lists. */
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        val container = context.container
+        container.scope.launch { container.configureWidget.removed(appWidgetIds.toList()) }
+        super.onDeleted(context, appWidgetIds)
+    }
 }
 
 /** The header's refresh button: the same unique sync as pull-to-refresh (feed-sync "Single sync at a time"). */
@@ -79,9 +96,13 @@ class RefreshAction : ActionCallback {
     }
 }
 
-/** Redraws the widget whenever what it shows changes (home-widget "Widget stays current"). */
+/** Redraws the widgets whenever what they show changes (home-widget "Widget stays current"). */
 object WidgetUpdates {
-    suspend fun run(states: Flow<WidgetState>, update: suspend () -> Unit) {
+    /** Redraws every widget of [context]'s app for the first of [states] and for each one that differs from before. */
+    suspend fun run(context: Context, states: Flow<*>) = run(states) { NextRssWidget().updateAll(context) }
+
+    /** Calls [update] for the first of [states] and for each one that differs from the one before. */
+    suspend fun run(states: Flow<*>, update: suspend () -> Unit) {
         states.distinctUntilChanged().collect { update() }
     }
 }
@@ -90,8 +111,11 @@ object WidgetTags {
     const val LIST = "widget-list"
     const val PROGRESS = "widget-progress"
     const val LOGGED_OUT = "widget-logged-out"
+    const val TITLE = "widget-title"
 
     fun row(itemId: Long) = "widget-row-$itemId"
+
+    fun star(itemId: Long) = "widget-star-$itemId"
 }
 
 /** The rows' colour, Cloudsync's surface-container, which Glance's colour providers have no role for. */
@@ -108,7 +132,7 @@ fun WidgetContent(state: WidgetState) {
         when (state) {
             WidgetState.Loading -> Unit
             WidgetState.LoggedOut -> LoggedOut()
-            is WidgetState.Entries -> if (state.entries.isEmpty()) NothingUnread() else Entries(state)
+            is WidgetState.Entries -> state.emptyKind?.let { Empty(it) } ?: Entries(state)
         }
     }
 }
@@ -117,12 +141,27 @@ fun WidgetContent(state: WidgetState) {
 private fun Header(state: WidgetState) {
     val context = LocalContext.current
     Row(GlanceModifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            context.getString(R.string.app_name),
-            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Medium),
-            maxLines = 1,
-            modifier = GlanceModifier.defaultWeight().padding(start = 8.dp).clickable(openApp(context, state)),
-        )
+        Column(
+            GlanceModifier.defaultWeight().padding(start = 8.dp).clickable(openApp(context, state))
+                .semantics { testTag = WidgetTags.TITLE },
+        ) {
+            Text(
+                if (state is WidgetState.Entries) state.title.text(context) else context.getString(R.string.app_name),
+                style = TextStyle(
+                    color = GlanceTheme.colors.onSurface,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                maxLines = 1,
+            )
+            if (state is WidgetState.Entries) {
+                Text(
+                    context.getString(state.list.state.label),
+                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
+                    maxLines = 1,
+                )
+            }
+        }
         if (state is WidgetState.Entries) {
             if (state.failed) {
                 Box(GlanceModifier.width(32.dp).height(48.dp), contentAlignment = Alignment.Center) {
@@ -167,45 +206,73 @@ private fun Entries(state: WidgetState.Entries) {
     LazyColumn(GlanceModifier.fillMaxSize().semantics { testTag = WidgetTags.LIST }) {
         items(state.entries, itemId = { it.itemId }) { entry ->
             Box(GlanceModifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                Column(
+                Row(
                     GlanceModifier.fillMaxWidth().background(
                         RowColor,
                     ).cornerRadius(12.dp).padding(horizontal = 12.dp, vertical = 10.dp)
                         .clickable(actionStartActivity(EntryIntents.open(context, entry.itemId, state.list)))
                         .semantics { testTag = WidgetTags.row(entry.itemId) },
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        entry.title ?: context.getString(R.string.entry_untitled),
-                        style = TextStyle(
-                            color = if (entry.title ==
-                                null
-                            ) {
-                                GlanceTheme.colors.onSurfaceVariant
-                            } else {
-                                GlanceTheme.colors.onSurface
-                            },
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        maxLines = 2,
-                    )
-                    Text(
-                        entry.feedTitle,
-                        style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
-                        maxLines = 1,
-                        modifier = GlanceModifier.padding(top = 2.dp),
-                    )
+                    EntryTexts(entry)
+                    if (entry.starred) StarMarker(entry.itemId)
                 }
             }
         }
     }
 }
 
+/** The entry's title, or the placeholder, and its feed. */
 @Composable
-private fun NothingUnread() {
+private fun RowScope.EntryTexts(entry: EntrySummary) {
+    val context = LocalContext.current
+    Column(GlanceModifier.defaultWeight()) {
+        Text(
+            entry.title ?: context.getString(R.string.entry_untitled),
+            style = TextStyle(
+                color = if (entry.title == null) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.onSurface,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            maxLines = 2,
+        )
+        Text(
+            entry.feedTitle,
+            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
+            maxLines = 1,
+            modifier = GlanceModifier.padding(top = 2.dp),
+        )
+    }
+}
+
+/** The star marker of a starred entry (home-widget "Widget shows its own list"). */
+@Composable
+private fun StarMarker(itemId: Long) {
+    Image(
+        ImageProvider(R.drawable.ic_widget_star),
+        contentDescription = LocalContext.current.getString(R.string.widget_starred),
+        colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
+        modifier = GlanceModifier.padding(start = 8.dp).size(24.dp).semantics { testTag = WidgetTags.star(itemId) },
+    )
+}
+
+/** The header's name of a list's source. */
+private fun ListTitle.text(context: Context): String = when (this) {
+    ListTitle.AllFeeds -> context.getString(R.string.widget_all_feeds)
+    is ListTitle.Named -> name
+}
+
+/** The empty state of the widget's list, with the refresh button still in the header (home-widget "Widget states"). */
+@Composable
+private fun Empty(kind: EmptyKind) {
+    val text = when (kind) {
+        EmptyKind.NOTHING_UNREAD -> R.string.entries_empty
+        EmptyKind.NOTHING_READ -> R.string.widget_empty_read
+        EmptyKind.NOTHING_STARRED -> R.string.widget_empty_starred
+    }
     Box(GlanceModifier.fillMaxSize().padding(bottom = 24.dp), contentAlignment = Alignment.Center) {
         Text(
-            LocalContext.current.getString(R.string.entries_empty),
+            LocalContext.current.getString(text),
             style = TextStyle(
                 color = GlanceTheme.colors.onSurfaceVariant,
                 fontSize = 14.sp,

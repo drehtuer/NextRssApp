@@ -36,7 +36,8 @@ xref:architecture.adoc#modules[Architecture]).
 | <<screens,Screens>>
 
 | `:app`
-| `NextRssWidget`, `NextRssWidgetReceiver`, `RefreshAction`, `WidgetUpdates`
+| `NextRssWidget`, `NextRssWidgetReceiver`, `RefreshAction`, `WidgetUpdates`, `WidgetConfigActivity`,
+`WidgetConfigViewModel`
 | <<widget,Widget>>
 |===
 
@@ -103,9 +104,14 @@ WorkManager and a clock.
 | `Flow<EntryListState>`
 | `settings.appList`, its title and entries, account state, sync status
 
-| `widgetState`
-| `Flow<WidgetState>`
-| the default list (all unread), its title and entries, account state, sync status
+| `configureWidget`
+| `ConfigureWidget` (`:domain`)
+| settings; stores a widget's chosen list and forgets the lists of removed widgets
+
+| `allWidgets`
+| `Flow<AllWidgets>`
+| `settings.widgetLists` and, for every list a widget shows (`shownWidgetLists()`), its `WidgetState`; changes whenever
+one widget's content changes
 |===
 
 Functions:
@@ -113,8 +119,13 @@ Functions:
 |===
 | Function | Does
 
-| `widgetState(lists)`
-| the `WidgetState` of the latest list of the flow `lists`, for a widget whose list can change
+| `widgetState(appWidgetId)`
+| what the widget `appWidgetId` shows: its stored list (`ReaderSettings.widgetList`, all unread until one is chosen),
+following the settings, with its title and entries, the account state and the sync status
+
+| `widgetConfigState(appWidgetId)`
+| the choice the widget's configuration screen offers: ``:domain``'s `widgetConfigState()` over the account state, the
+settings and the stored folders and feeds
 
 | `showList(list)`
 | stores `list` as `settings.appList`, so the entry list shows it
@@ -132,7 +143,8 @@ Functions:
 | waits for the stored account, then runs `stateChanges.deliver()`; run by `PushChangesWorker`
 |===
 
-`entryListState` and `widgetState(lists)` are built the same way: for the latest list (`flatMapLatest`), they combine the
+`entryListState`, `widgetState(appWidgetId)` and each list of `allWidgets` are built the same way: for the latest list
+(`flatMapLatest`), they combine the
 account state, the list's title (`EntryList.title` over the stored folders and feeds), its entries
 (`localStore.entries(list)`) and the sync status, and pass them to ``:domain``'s `entryListState()` or `widgetState()`.
 
@@ -166,8 +178,8 @@ builds the same container with an in-memory database, the fakes of ``:domain``'s
 
 `NextRssApplication`:
 
-* creates the container and starts two coroutines in its scope: loading the stored account, and redrawing the widget
-whenever `widgetState` changes;
+* creates the container and starts two coroutines in its scope: loading the stored account, and redrawing every widget
+whenever `allWidgets` changes (`WidgetUpdates.run`);
 * is WorkManager's `Configuration.Provider`, so the workers get their dependencies from the container through
 `NextRssWorkerFactory`. The default WorkManager initializer is removed in the manifest;
 * is Coil's `SingletonImageLoader.Factory` for the <<entry-view,entry view's images>>.
@@ -204,6 +216,10 @@ whenever `widgetState` changes;
 | `NextRssWidgetReceiver`
 | `APPWIDGET_UPDATE`, `@xml/widget_info`
 | The widget.
+
+| `WidgetConfigActivity`
+| exported, `APPWIDGET_CONFIGURE`
+| The choice of a widget's list; the launcher starts it when a widget is placed or reconfigured.
 
 | WorkManager initializer
 | removed
@@ -437,20 +453,48 @@ be updated when a distributed dependency is added.
 
 == Widget
 
-A Glance app widget (`NextRssWidget`, receiver `NextRssWidgetReceiver`).
+A Glance app widget (`NextRssWidget`, receiver `NextRssWidgetReceiver`). Every placed widget, an _instance_ with its own
+`appWidgetId`, shows its own list (home-widget "Widget shows its own list"); the lists are `ReaderSettings.widgetLists`,
+see xref:architecture.adoc#widget[Widget] for the decisions behind them.
 
-* `provideGlance` collects `container.widgetState`: the default list, all unread, with the same sync status as the
-entry list. The layout per xref:architecture.adoc#widget[widget state] is the composable `WidgetContent`.
-* Header: the app name, whose tap opens the widget's list in the app (`EntryIntents.showList`, or just the app before
-the account is read and while logged out), a sync-problem icon after a failed refresh, and either a progress indicator
-while a sync is `Running` or the refresh button. The button's `RefreshAction` requests the unique sync.
-* Rows show title (or "(untitled)") and feed. A tap opens `EntryIntents.open(context, itemId, list)` with the widget's
-list.
+* `provideGlance(context, id)` turns the `GlanceId` into the `appWidgetId` (`GlanceAppWidgetManager.getAppWidgetId`)
+and collects `container.widgetState(appWidgetId)`. The layout per xref:architecture.adoc#widget[widget state] is the
+composable `WidgetContent`.
+* Header: the list's source ("All feeds", a folder or a feed) above its state filter ("Unread" or "Starred"), whose tap
+opens the widget's list in the app (`EntryIntents.showList`); the app name, which opens just the app, before the
+account is read and while logged out. Then a sync-problem icon after a failed refresh, and either a progress
+indicator while a sync is `Running` or the refresh button. The button's `RefreshAction` requests the unique sync.
+* Rows show title (or "(untitled)") and feed, and a star for a starred entry. A tap opens
+`EntryIntents.open(context, itemId, list)` with the widget's list.
+* An empty list says "Nothing unread" or "Nothing starred", after its filter; the refresh button stays.
 * Without an account, the whole area below the header says so and opens the app, which shows the login.
-* Redraws: `WidgetUpdates.run` in `NextRssApplication` calls `updateAll()` whenever `widgetState` changes, for example
-after a sync, after an entry was read or starred, or after logout. There is no update period (`updatePeriodMillis="0"`).
+* Redraws: `WidgetUpdates.run` in `NextRssApplication` calls `updateAll()` whenever `allWidgets` changes: after a sync,
+after an entry was read, marked unread, starred or unstarred, after a widget's list was chosen, and after logout. Each
+instance then recomputes its own list. There is no update period (`updatePeriodMillis="0"`).
+* Removing a widget: `NextRssWidgetReceiver.onDeleted` has `configureWidget.removed(ids)` forget the lists of the
+removed instances (`ReaderSettings.withoutWidget`), then lets Glance clean up its own state.
 * Size (`res/xml/widget_info.xml`): minimum 180 × 110 dp, resizable down to 110 × 110 dp, 3 × 3 cells by default.
 The picker preview is `res/layout/widget_preview.xml`.
+
+[#widget-configuration]
+=== Widget configuration
+
+`widget_info.xml` names `WidgetConfigActivity` in `android:configure`, and `android:widgetFeatures="reconfigurable"`
+lets the launcher open it again for a placed widget (home-widget "Changing the widget's list").
+`configuration_optional` is left out on purpose: the spec asks for the choice when a widget is placed.
+
+* The launcher starts the activity with the widget's `EXTRA_APPWIDGET_ID`. Without one it finishes at once. Otherwise
+it sets `RESULT_OK` for that id before showing anything, so every way out answers `RESULT_OK`: `RESULT_CANCELED` would
+make the launcher drop a widget being placed.
+* `WidgetConfigScreen` shows the state filters and the sources of ``:domain``'s `WidgetConfigState.Choosing` as radio
+rows, feeds in a folder indented, without unread counts. While logged out the only source is "All feeds" and a note
+asks to log in. *Done* is enabled once the account is read.
+* `WidgetConfigViewModel` starts from the preselection (all unread for a new widget, the current list on
+reconfiguration) and keeps what the user selects. *Done* stores it with `configureWidget(appWidgetId, list)` in the
+container's scope, so the store finishes after the activity is gone. *Cancel*, the close button and Back store nothing.
+* When the activity is gone for good (`onCleared`), the view model waits for the store, then redraws all widgets
+(`updateAll()`). This also draws a widget that was just placed and cancelled, as the launcher sends no update for a
+widget with a configuration activity.
 
 == Look
 
@@ -519,7 +563,7 @@ mock-up; Compose text has no rounded span backgrounds.
 
 | Robolectric
 | `app/src/test`, `data/src/test`
-| container, workers, sync controller, every screen state, ViewModels, navigation, widget content and actions, Room store, credential store
+| container, workers, sync controller, every screen state, ViewModels, navigation, widget content, instances, actions and configuration activity, Room store, credential store
 
 | Instrumented (API 37 emulator)
 | `data/src/androidTest`, `app/src/androidTest`
@@ -527,5 +571,5 @@ mock-up; Compose text has no rounded span backgrounds.
 
 | On device (Pixel 10a)
 | manual
-| browser login handoff, widget on the launcher, end-to-end sync (tasks.md 11.3–11.5)
+| browser login handoff, widgets on the launcher (placing, reconfiguring, removing), end-to-end sync (tasks.md 11.3–11.5)
 |===

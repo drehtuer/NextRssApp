@@ -580,9 +580,11 @@ navigation shows the login.
 
 === Widget
 
-`widgetState()` in `:domain` derives one widget's state from the account, the widget's `EntryList` and its title, the
-list's entries and the sync status. Each widget has its own list (`ReaderSettings.widgetList(appWidgetId)`, all unread
-by default); a widget offers the state filters `WIDGET_STATE_FILTERS`, Unread and Starred.
+Every placed widget, by its `appWidgetId`, shows its own list: `ReaderSettings.widgetList(appWidgetId)`, the stored
+list, or all unread for a widget that has none (home-widget "Widget shows its own list"). `widgetState()` in `:domain`
+derives one widget's state from the account, the widget's `EntryList` and its title, the list's entries and the sync
+status; the app computes it per instance (xref:android.adoc#widget[Widget]). A widget offers the state filters
+`WIDGET_STATE_FILTERS`, Unread and Starred.
 
 |===
 | Account | Widget state | Shown
@@ -597,8 +599,52 @@ by default); a widget offers the state filters `WIDGET_STATE_FILTERS`, Unread an
 
 | `LoggedIn`, `NeedsReconnect`
 | `Entries(list, title, entries, refreshing, failed)`
-| the list's title in the header; up to 50 entries with a star marker on starred ones, or the empty state of `emptyKind` ("Nothing unread", "Nothing starred"); refresh button, progress while `Running`, error icon while a problem is reported
+| the list's title and state filter in the header; up to 50 entries with a star marker on starred ones, or the empty state of `emptyKind` ("Nothing unread", "Nothing starred"); refresh button, progress while `Running`, error icon while a problem is reported
 |===
+
+The lists come and go with the widgets (home-widget "Choosing the widget's list", "Changing the widget's list"):
+
+|===
+| Event | Decided in `:domain` | Stored
+
+| Widget placed, list chosen
+| `widgetConfigState()` preselects all unread (the widget has no stored list yet)
+| `ConfigureWidget(appWidgetId, list)`: `withWidgetList`
+
+| Widget placed, choice cancelled
+| as above
+| nothing: the widget shows all unread
+
+| Widget reconfigured, list chosen
+| `widgetConfigState()` preselects the widget's current list
+| `ConfigureWidget(appWidgetId, list)` replaces it
+
+| Widget reconfigured, choice cancelled
+| as above
+| nothing: the widget keeps its list
+
+| Widget removed
+| -
+| `ConfigureWidget.removed(ids)`: `withoutWidget` for each
+
+| Sync, folder or feed gone
+| `resolveLists()`
+| the widget's source becomes all feeds, the state filter stays
+
+| Logout
+| `ReaderSettings.loggedOut()`
+| every widget's source becomes all feeds, the state filter stays
+|===
+
+`widgetConfigState(account, settings, appWidgetId, folders, feeds)` is `Loading` until the account is read, then
+`Choosing(preselected, sources, loggedOut, states)`. The sources are the rows of `sourceTree()` without counts: all
+feeds, each folder followed by its feeds, then the feeds without a folder. While logged out no folders or feeds are
+known, so the only source is all feeds (home-widget "Placed while logged out"). The preselection is the widget's list
+with a state a widget cannot show (Read) replaced by Unread and a source that is not offered replaced by all feeds.
+`ConfigureWidget` refuses a list with a state outside `WIDGET_STATE_FILTERS`.
+
+`shownWidgetLists(settings)` is every list a placed widget shows: each stored list, and all unread for the widgets
+without one. The app watches the state of each of them to know when to redraw the widgets.
 
 == Screens and transitions
 

@@ -27,6 +27,7 @@ import de.drehtuer.nextrss.domain.entry.entryListState
 import de.drehtuer.nextrss.domain.login.LoginFlowService
 import de.drehtuer.nextrss.domain.login.LoginStateMachine
 import de.drehtuer.nextrss.domain.service.ServiceResult
+import de.drehtuer.nextrss.domain.settings.ReaderSettings
 import de.drehtuer.nextrss.domain.settings.SettingsStore
 import de.drehtuer.nextrss.domain.sync.NewsService
 import de.drehtuer.nextrss.domain.sync.StateChangeDelivery
@@ -34,7 +35,11 @@ import de.drehtuer.nextrss.domain.sync.StateChangePusher
 import de.drehtuer.nextrss.domain.sync.SyncEngine
 import de.drehtuer.nextrss.domain.sync.SyncResult
 import de.drehtuer.nextrss.domain.sync.SyncStatus
+import de.drehtuer.nextrss.domain.widget.ConfigureWidget
+import de.drehtuer.nextrss.domain.widget.WidgetConfigState
 import de.drehtuer.nextrss.domain.widget.WidgetState
+import de.drehtuer.nextrss.domain.widget.shownWidgetLists
+import de.drehtuer.nextrss.domain.widget.widgetConfigState
 import de.drehtuer.nextrss.domain.widget.widgetState
 import de.drehtuer.nextrss.nextcloud.Nextcloud
 import de.drehtuer.nextrss.nextcloud.NextcloudHttp
@@ -108,11 +113,35 @@ class AppContainer(
         listState(settings.settings.map { it.appList }, ::entryListState)
     }
 
-    /** What the widget shows: the default list, all unread, with the same sync status as the entry list. */
-    val widgetState: Flow<WidgetState> by lazy { widgetState(flowOf(EntryList.DEFAULT)) }
+    /** Stores and forgets the lists of the widgets (home-widget "Choosing the widget's list"). */
+    val configureWidget = ConfigureWidget(settings)
 
-    /** What a widget showing [lists] shows: its latest list's entries, title and the sync status. */
-    fun widgetState(lists: Flow<EntryList>): Flow<WidgetState> = listState(lists, ::widgetState)
+    /**
+     * What the widget [appWidgetId] shows: its stored list (`ReaderSettings.widgetList`, all unread until one is
+     * chosen) with the list's entries and title, and the same sync status as the entry list.
+     */
+    fun widgetState(appWidgetId: Int): Flow<WidgetState> =
+        listState(settings.settings.map { it.widgetList(appWidgetId) }, ::widgetState)
+
+    /**
+     * What all widgets show together: the stored list of each widget, and the state of every list a widget shows
+     * ([shownWidgetLists]). It changes whenever one widget's content changes, so the widgets are redrawn on it.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val allWidgets: Flow<AllWidgets> by lazy {
+        settings.settings.map { it.widgetLists }.distinctUntilChanged().flatMapLatest { lists ->
+            val shown = shownWidgetLists(ReaderSettings(widgetLists = lists))
+            combine(shown.map { list -> listState(flowOf(list), ::widgetState).map { list to it } }) { states ->
+                AllWidgets(lists, states.toMap())
+            }
+        }
+    }
+
+    /** What the configuration screen of the widget [appWidgetId] offers, from the account and the stored sources. */
+    fun widgetConfigState(appWidgetId: Int): Flow<WidgetConfigState> =
+        combine(account.state, settings.settings, localStore.folders(), localStore.feeds()) { a, s, folders, feeds ->
+            widgetConfigState(a, s, appWidgetId, folders, feeds)
+        }
 
     /**
      * Remembers [list] as the list the app shows (entry-list "Remembered list", home-widget "Open the list from the
@@ -156,6 +185,12 @@ class AppContainer(
             state(a, list, name, entries, status)
         }
     }
+
+    /**
+     * The stored [lists] of the widgets by `appWidgetId`, and the [states] of every list a widget shows; a widget
+     * without a stored list shows `EntryList.DEFAULT`.
+     */
+    data class AllWidgets(val lists: Map<Int, EntryList>, val states: Map<EntryList, WidgetState>)
 
     companion object {
         /** The container of the running app, with the real Keystore, database, network and WorkManager. */
