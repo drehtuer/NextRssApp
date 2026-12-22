@@ -19,7 +19,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 @Composable
 internal fun SystemBarsEffect(visible: Boolean) {
     val view = LocalView.current
-    val window = view.context.window() ?: return
+    val window = view.context.findWindow() ?: return
     DisposableEffect(window, visible) {
         val controller = WindowCompat.getInsetsController(window, view)
         SystemBars.apply(controller, visible)
@@ -39,8 +39,9 @@ internal object SystemBars {
     }
 }
 
-private tailrec fun Context.window(): Window? = when (this) {
+/** The window of the activity this context belongs to, or null outside an activity. */
+internal tailrec fun Context.findWindow(): Window? = when (this) {
     is Activity -> window
-    is ContextWrapper -> baseContext.window()
+    is ContextWrapper -> baseContext.findWindow()
     else -> null
 }

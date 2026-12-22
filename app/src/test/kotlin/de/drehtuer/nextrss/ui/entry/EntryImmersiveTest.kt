@@ -228,4 +228,12 @@ class EntryImmersiveTest {
         menuItem().assertIsOn().performClick()
         assertEquals(listOf(ImmersiveEvent.TOGGLE), events)
     }
+
+    @Test
+    fun `the window is found through context wrappers, and there is none outside an activity`() {
+        show(ImmersiveState.OFF)
+        val activity = view.context as android.app.Activity
+        assertTrue(android.content.ContextWrapper(activity).findWindow() === activity.window)
+        assertEquals(null, context.findWindow())
+    }
 }

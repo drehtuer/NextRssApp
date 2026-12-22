@@ -464,4 +464,15 @@ class EntryScreenTest {
         action(R.string.entry_star).performClick()
         assertEquals(listOf("star 2 true"), calls.filter { it.startsWith("star") })
     }
+
+    @Test
+    fun `the actions do nothing unless a caller overrides them`() {
+        val none = object : EntryViewActions {}
+        none.onBack()
+        none.onMissing()
+        none.onSettled(0)
+        none.onStar(10, true)
+        none.onMarkUnread(10)
+        none.onImmersive(de.drehtuer.nextrss.domain.entry.ImmersiveEvent.TOGGLE)
+    }
 }

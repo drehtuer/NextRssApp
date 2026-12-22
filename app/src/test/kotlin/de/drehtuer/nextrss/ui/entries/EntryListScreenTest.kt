@@ -419,4 +419,16 @@ class EntryListScreenTest {
         node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
         return results.single().layoutInput.style
     }
+
+    @Test
+    fun `the actions do nothing unless a caller overrides them`() {
+        val none = object : EntryListActions {}
+        none.onRefresh()
+        none.onOpen(1)
+        none.onSettings()
+        none.onReconnect()
+        none.onEntryMissingShown()
+        none.onSource(EntrySource.All)
+        none.onFilter(StateFilter.READ)
+    }
 }
