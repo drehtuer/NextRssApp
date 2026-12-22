@@ -329,9 +329,9 @@ class HtmlContentParserTest {
         }
 
         @Test
-        fun `an image inside a link is shown as an image`() {
+        fun `an image inside a link is shown as an image that keeps the link's target`() {
             assertEquals(
-                listOf(Image("https://comic.example.org/42.png", null, null)),
+                listOf(Image("https://comic.example.org/42.png", null, null, link = "https://comic.example.org/42")),
                 parse("""<a href="https://comic.example.org/42"><img src="https://comic.example.org/42.png"></a>"""),
             )
         }
@@ -415,6 +415,32 @@ class HtmlContentParserTest {
             assertEquals(
                 listOf(paragraph("body text")),
                 parse("<html><head><title>Title</title><meta charset=utf-8></head><body><p>body text</p></body></html>"),
+            )
+        }
+    }
+
+    @Nested
+    inner class ImageLinks {
+        @Test
+        fun `the link of an image is that of the innermost enclosing link, resolved like any link`() {
+            assertEquals(
+                listOf(Image("https://comic.example.org/42.png", null, null, "http://comic.example.org/42-full")),
+                parse("""<p><a href="http://comic.example.org/42-full"><span><img src="/42.png"></span></a></p>"""),
+            )
+            assertEquals(
+                listOf(Image("https://comic.example.org/42.png", null, null, link = "https://comic.example.org/full")),
+                parse("""<a href="/full"><img src="/42.png"></a>"""),
+            )
+        }
+
+        @Test
+        fun `an image outside a link, or in a link without a usable target, has no link`() {
+            assertEquals(
+                listOf(
+                    Image("https://comic.example.org/1.png", null, null),
+                    Image("https://comic.example.org/2.png", null, null),
+                ),
+                parse("""<img src="/1.png"><a href="javascript:void(0)"><img src="/2.png"></a>"""),
             )
         }
     }
