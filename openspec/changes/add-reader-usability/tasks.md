@@ -15,7 +15,7 @@ These tasks were still open when `add-mvp-reader` was archived (see its tasks.md
 
 ## 1. Prerequisite
 
-- [ ] 1.1 Archive `add-mvp-reader` once its open tasks are done or deliberately carried over (`openspec archive add-mvp-reader`). Verify that `openspec list --specs` lists `entry-list`, `entry-view`, `feed-sync`, `home-widget`, `nextcloud-auth` and `app-settings`, and that `openspec validate add-reader-usability --strict` reports no "target spec does not exist" notice.
+- [x] 1.1 Archive `add-mvp-reader` once its open tasks are done or deliberately carried over (`openspec archive add-mvp-reader`). Verify that `openspec list --specs` lists `entry-list`, `entry-view`, `feed-sync`, `home-widget`, `nextcloud-auth` and `app-settings`, and that `openspec validate add-reader-usability --strict` reports no "target spec does not exist" notice.
 
 ## 2. Domain: lists and filters (`:domain`)
 
@@ -82,7 +82,7 @@ These tasks were still open when `add-mvp-reader` was archived (see its tasks.md
 
 ## 11. Integration verification
 
-- [ ] 11.1 Run `./gradlew ktlintCheck detekt lint coverageReports :app:assembleDebug :app:assembleDebugAndroidTest` and `./gradlew connectedDebugAndroidTest` on the API 37 emulator. Verify that all pass, and that the new `:domain` and `:nextcloud` code is covered on its lines and branches.
+- [x] 11.1 Run `./gradlew ktlintCheck detekt lint coverageReports :app:assembleDebug :app:assembleDebugAndroidTest` and `./gradlew connectedDebugAndroidTest` on the API 37 emulator. Verify that all pass, and that the new `:domain` and `:nextcloud` code is covered on its lines and branches.
 - [ ] 11.2 On the Pixel 10a, update over the MVP build with read-marks queued offline. Verify that the migration keeps them, and that they arrive on the server after the next sync.
 - [ ] 11.3 On the Pixel 10a against the user's instance: read, star, unstar and mark unread an entry, and confirm each in the Nextcloud web UI. Star an entry in the web UI, refresh, and confirm that it appears under Starred on the phone.
 - [ ] 11.4 On the Pixel 10a, swipe through a folder list in immersive mode. Verify that the edge back gesture still works, that the system bars come back after leaving, and that the swiped entries are read on the server.
