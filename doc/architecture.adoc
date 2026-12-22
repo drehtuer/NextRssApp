@@ -49,7 +49,7 @@ the code disagree, the code is right and this document has to be fixed.
 
 | `:app`
 | Android application
-| `AppContainer`, `NextRssApplication`, workers, `SyncController`, screens and ViewModels, widget
+| `AppContainer`, `NextRssApplication`, workers, `SyncController`, screens and ViewModels (the entry list with its source drawer and filter control, the entry pager with its actions and immersive mode), widget
 | all of the above, Compose, WorkManager, Glance, Coil
 |===
 
@@ -461,7 +461,8 @@ stateDiagram-v2
 ----
 
 `Shown` keeps the last loaded entry when a sync removes it, so the entry stays readable while it is open. `Missing`
-makes the screen return to the entry list with the message "This entry is no longer available".
+on the page of the entry the view was opened at makes the screen return to the entry list with the message "This
+entry is no longer available"; on any other page the page says so, and the view stays.
 
 === Entry pager
 
@@ -614,8 +615,13 @@ stateDiagram-v2
     Login --> Browser: Connect, Open the browser again
     Browser --> Login: user returns to the app
     Login --> EntryList: login completed
+    EntryList --> EntryList: source chosen in the drawer, filter chosen
     EntryList --> EntryView: row tapped
-    EntryView --> EntryList: back, or entry missing
+    EntryView --> EntryView: swipe, star, mark unread, immersive mode
+    EntryView --> Browser: open in browser, link or attachment
+    EntryView --> ShareSheet: share
+    ShareSheet --> EntryView: shared or cancelled
+    EntryView --> EntryList: back, or opened entry missing
     EntryList --> Settings: settings action
     Settings --> EntryList: back
     Settings --> Licenses: Licenses
@@ -628,7 +634,7 @@ stateDiagram-v2
     Widget --> EntryList: header tapped, logged in
 ----
 
-`Blank` is the moment it takes to read the stored account: the activity draws nothing until the account is no longer
+`Browser` and `ShareSheet` are other apps; the app stays on the entry view behind them. `Blank` is the moment it takes to read the stored account: the activity draws nothing until the account is no longer
 `Loading`. The start destination is chosen once, from the first loaded account state.
 
 === Transition table
@@ -675,10 +681,34 @@ Every input each screen accepts and where it leads. "Stack" is the back stack af
 | Entry list when it was opened by Reconnect
 
 | Entry list
-| row tapped
-| Entry view
-| EntryList, EntryView
+| menu icon
+| Entry list, drawer open
+| unchanged
+| the drawer lists all feeds, the folders with their feeds and the feeds without folder, with unread counts
+
+| Entry list, drawer open
+| source chosen
+| Entry list of that source, drawer closed
+| unchanged
+| the state filter stays; the list is stored as `appList`
+
+| Entry list, drawer open
+| back, scrim tapped, or swipe
+| Entry list, drawer closed
+| unchanged
 |
+
+| Entry list
+| filter chosen (Unread, Read, Starred)
+| Entry list with that filter
+| unchanged
+| the source stays; the list is stored as `appList`
+
+| Entry list
+| row tapped
+| Entry view at that entry
+| EntryList, EntryView
+| the pages are the list's entries at this moment
 
 | Entry list
 | pull down
@@ -705,22 +735,52 @@ Every input each screen accepts and where it leads. "Stack" is the back stack af
 |
 
 | Entry view
-| back (top bar or system)
+| back (top bar or system, also in immersive mode)
 | Entry list
 | EntryList
-| the entry is gone from the list, it was marked read
+| the list shows the entries' new state: entries read while swiping have left the Unread list; the system bars are shown again
 
 | Entry view
-| state `Missing`
+| swipe sideways
+| Entry view at the next or previous entry
+| unchanged
+| the settled page is marked read unless it was marked unread in this view; at the first or the last entry the entry stays
+
+| Entry view
+| star, mark unread
+| Entry view, entry changed
+| unchanged
+| the change is queued for the server
+
+| Entry view
+| immersive toggle, tap on the content, scroll
+| Entry view with the controls hidden or shown
+| unchanged
+| see <<immersive-mode,immersive mode>>
+
+| Entry view
+| state `Missing` on the page it was opened at
 | Entry list with message
 | EntryList
 |
 
 | Entry view
-| link or attachment tapped
+| state `Missing` on another page
+| Entry view, the page says the entry is gone
+| unchanged
+|
+
+| Entry view
+| link, attachment or open in browser
 | browser
 | unchanged
 | the app stays on the entry view
+
+| Entry view
+| share
+| share sheet
+| unchanged
+| the title and the link
 
 | Settings
 | back
@@ -803,7 +863,14 @@ account, because the stack is replaced in the same step.
 * *The entry list is below every entry view.* An entry view is only opened from the entry list or by a widget row
 while logged in, which removes everything above the entry list first. The entry list is the start destination of
 every logged-in session, and a completed login replaces the stack with it.
-* *A missing entry has a target.* The entry view returns to the entry list and tells the user.
+* *A missing entry has a target.* The entry view returns to the entry list and tells the user when the entry it was
+opened at is missing; a page whose entry is gone says so, and the user can swipe on or go back.
+* *The drawer always closes.* Choosing a source, Back, a tap on the scrim or a swipe closes it, and it never leaves the
+entry list.
+* *The pager always has a page.* The snapshot holds at least the opened entry, so there is no empty entry view, and
+swiping stops at the first and the last page.
+* *Immersive mode never outlives the entry view.* The system bars are shown again when the entry view leaves the
+composition, whichever way it is left, and the edge back gesture works while they are hidden.
 * *Every state of every state machine has a screen.* Login states are shown by the login screen, the entry view's
 `Loading` and `Missing` show progress until they are handled, `Working` shows progress until logout returns, and the
 widget has a layout for each of its states.
@@ -814,8 +881,24 @@ Edge cases found while checking, with their current behaviour:
 | Case | Behaviour | Defined?
 
 | Process killed while an entry is open, then restored
-| The entry was deleted when it was marked read, so the restored entry view is `Missing`: the app shows the entry list and "This entry is no longer available".
-| Defined, but the message is misleading.
+| Read entries stay on the device, and the pages and the entries kept unread come back from the `SavedStateHandle`, so the same entry is shown again on the same pages. Immersive mode starts from the stored preference.
+| Defined.
+
+| Entry of another page removed by a sync while the entry view is open
+| Its page says "This entry is no longer available"; the view stays.
+| Defined.
+
+| Source of the chosen list removed in Nextcloud
+| After the sync `resolveLists()` switches the list to all feeds with the same filter, and the title follows.
+| Defined.
+
+| Mark unread or star, then Back at once
+| The change runs in the container's scope, not the ViewModel's, so leaving does not cancel it.
+| Defined.
+
+| Tap on an image in immersive mode
+| The image takes the tap, so the controls are not shown; a tap beside it, on text or on the margins shows them. Comics that fill the screen leave only the margins.
+| Defined; to check on the phone.
 
 | Reading the stored account fails (I/O error in DataStore)
 | The exception is not caught; the app crashes instead of staying blank.
