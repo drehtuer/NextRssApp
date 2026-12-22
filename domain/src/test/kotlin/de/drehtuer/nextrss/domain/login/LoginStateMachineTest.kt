@@ -32,6 +32,9 @@ class LoginStateMachineTest {
     private val machine = LoginStateMachine { now }
 
     private val server = Fixtures.SERVER_URL
+
+    /** [server] as the address field holds it: the field shows a fixed `https://` before it. */
+    private val field = "cloud.example.org"
     private val start = FakeLoginFlowService.START
     private val credentials = Credentials(server, Fixtures.LOGIN_NAME, Fixtures.APP_PASSWORD)
     private val fresh = now.minus(Duration.ofMinutes(1))
@@ -53,10 +56,13 @@ class LoginStateMachineTest {
 
     private val events: Map<String, LoginEvent> = linkedMapOf(
         "UrlChanged" to LoginEvent.UrlChanged("new.example.org"),
+        "UrlChanged(https)" to LoginEvent.UrlChanged("https://new.example.org"),
+        "UrlChanged(http)" to LoginEvent.UrlChanged("http://new.example.org"),
         "Submit" to LoginEvent.Submit,
         "InitiateSucceeded" to LoginEvent.InitiateSucceeded(start),
         "InitiateFailed(NotNextcloud)" to LoginEvent.InitiateFailed(InitiateFailure.NotNextcloud),
-        "InitiateFailed(Unreachable)" to LoginEvent.InitiateFailed(InitiateFailure.Unreachable(ServiceError.Connectivity)),
+        "InitiateFailed(Unreachable)" to
+            LoginEvent.InitiateFailed(InitiateFailure.Unreachable(ServiceError.Connectivity)),
         "Resumed" to LoginEvent.Resumed,
         "CheckAgain" to LoginEvent.CheckAgain,
         "ReopenBrowser" to LoginEvent.ReopenBrowser,
@@ -70,41 +76,54 @@ class LoginStateMachineTest {
         // Entering the URL: typing clears an earlier error; submitting validates (nextcloud-auth "Server URL entry").
         ("EnteringUrl(valid)" to "UrlChanged") to LoginTransition(EnteringUrl("new.example.org")),
         ("EnteringUrl(http)" to "UrlChanged") to LoginTransition(EnteringUrl("new.example.org")),
+        // The field shows https:// before the address, so a pasted one is dropped ("Pasted HTTPS URL"); http:// is
+        // kept, so that submitting rejects it.
+        ("EnteringUrl(valid)" to "UrlChanged(https)") to LoginTransition(EnteringUrl("new.example.org")),
+        ("EnteringUrl(http)" to "UrlChanged(https)") to LoginTransition(EnteringUrl("new.example.org")),
+        ("EnteringUrl(valid)" to "UrlChanged(http)") to LoginTransition(EnteringUrl("http://new.example.org")),
+        ("EnteringUrl(http)" to "UrlChanged(http)") to LoginTransition(EnteringUrl("http://new.example.org")),
         ("EnteringUrl(valid)" to "Submit") to LoginTransition(Initiating(server), listOf(Initiate(server))),
         ("EnteringUrl(http)" to "Submit") to LoginTransition(
             EnteringUrl("http://cloud.example.org", LoginError.Url(ServerUrl.Problem.NOT_HTTPS)),
         ),
 
         // Starting the flow opens the browser, and nothing is polled yet ("Login page opens in browser").
-        ("Initiating" to "InitiateSucceeded") to LoginTransition(WaitingForBrowser(server, start, now), listOf(OpenBrowser(start.loginUrl))),
-        ("Initiating" to "InitiateFailed(NotNextcloud)") to LoginTransition(EnteringUrl(server, LoginError.NotNextcloud)),
+        ("Initiating" to "InitiateSucceeded") to
+            LoginTransition(WaitingForBrowser(server, start, now), listOf(OpenBrowser(start.loginUrl))),
+        ("Initiating" to "InitiateFailed(NotNextcloud)") to LoginTransition(
+            EnteringUrl(field, LoginError.NotNextcloud),
+        ),
         ("Initiating" to "InitiateFailed(Unreachable)") to LoginTransition(
-            EnteringUrl(server, LoginError.Unreachable(ServiceError.Connectivity)),
+            EnteringUrl(field, LoginError.Unreachable(ServiceError.Connectivity)),
         ),
 
         // Back in the app: poll once, unless the flow has expired ("Wait for return to the app").
         ("WaitingForBrowser" to "Resumed") to LoginTransition(Polling(server, start, fresh), listOf(Poll(start))),
         ("WaitingForBrowser" to "CheckAgain") to LoginTransition(Polling(server, start, fresh), listOf(Poll(start))),
-        ("WaitingForBrowser" to "ReopenBrowser") to LoginTransition(WaitingForBrowser(server, start, fresh), listOf(OpenBrowser(start.loginUrl))),
-        ("WaitingForBrowser" to "StartOver") to LoginTransition(EnteringUrl(server)),
+        ("WaitingForBrowser" to "ReopenBrowser") to
+            LoginTransition(WaitingForBrowser(server, start, fresh), listOf(OpenBrowser(start.loginUrl))),
+        ("WaitingForBrowser" to "StartOver") to LoginTransition(EnteringUrl(field)),
         ("WaitingForBrowser(expired)" to "Resumed") to LoginTransition(Expired(server)),
         ("WaitingForBrowser(expired)" to "CheckAgain") to LoginTransition(Expired(server)),
         ("WaitingForBrowser(expired)" to "ReopenBrowser") to LoginTransition(Expired(server)),
-        ("WaitingForBrowser(expired)" to "StartOver") to LoginTransition(EnteringUrl(server)),
+        ("WaitingForBrowser(expired)" to "StartOver") to LoginTransition(EnteringUrl(field)),
 
         // The poll's answer ("Login completed in browser", "Returned without completing login", "Login token expired").
-        ("Polling" to "PollFinished(Granted)") to LoginTransition(LoggedIn(credentials), listOf(StoreCredentials(credentials))),
-        ("Polling" to "PollFinished(NotYet)") to LoginTransition(WaitingForBrowser(server, start, fresh, notFinished = true)),
+        ("Polling" to "PollFinished(Granted)") to
+            LoginTransition(LoggedIn(credentials), listOf(StoreCredentials(credentials))),
+        ("Polling" to "PollFinished(NotYet)") to
+            LoginTransition(WaitingForBrowser(server, start, fresh, notFinished = true)),
         ("Polling" to "PollFinished(Failed)") to LoginTransition(
             WaitingForBrowser(server, start, fresh, notFinished = true, error = ServiceError.Connectivity),
         ),
-        ("Polling(expired)" to "PollFinished(Granted)") to LoginTransition(LoggedIn(credentials), listOf(StoreCredentials(credentials))),
+        ("Polling(expired)" to "PollFinished(Granted)") to
+            LoginTransition(LoggedIn(credentials), listOf(StoreCredentials(credentials))),
         ("Polling(expired)" to "PollFinished(NotYet)") to LoginTransition(Expired(server)),
         ("Polling(expired)" to "PollFinished(Failed)") to LoginTransition(
             WaitingForBrowser(server, start, expired, notFinished = true, error = ServiceError.Connectivity),
         ),
 
-        ("Expired" to "StartOver") to LoginTransition(EnteringUrl(server)),
+        ("Expired" to "StartOver") to LoginTransition(EnteringUrl(field)),
     )
 
     @TestFactory
@@ -129,11 +148,19 @@ class LoginStateMachineTest {
         assertTrue(waiting.effects.none { it is Poll })
     }
 
+    @Test
+    fun `the URL step for a known server shows it without the https the field shows before it`() {
+        assertEquals(EnteringUrl(field), EnteringUrl.forServer(server))
+        val error = LoginError.NotNextcloud
+        assertEquals(EnteringUrl(field, error), EnteringUrl.forServer(server, error))
+        assertEquals(EnteringUrl(""), EnteringUrl.forServer(""))
+    }
+
     @Nested
     inner class Restoring {
         @Test
         fun `an interrupted initiation goes back to the URL step`() {
-            assertEquals(EnteringUrl(server), Initiating(server).restored())
+            assertEquals(EnteringUrl(field), Initiating(server).restored())
         }
 
         @Test
@@ -143,7 +170,12 @@ class LoginStateMachineTest {
 
         @Test
         fun `other states are kept`() {
-            listOf(EnteringUrl("x"), WaitingForBrowser(server, start, fresh), LoggedIn(credentials), Expired(server)).forEach {
+            listOf(
+                EnteringUrl("x"),
+                WaitingForBrowser(server, start, fresh),
+                LoggedIn(credentials),
+                Expired(server),
+            ).forEach {
                 assertEquals(it, it.restored())
             }
         }

@@ -11,6 +11,7 @@
     <!-- Login (nextcloud-auth) -->
     <string name="login_title">Connect to Nextcloud</string>
     <string name="login_url_label">Nextcloud server address</string>
+    <string name="login_url_prefix" translatable="false">https://</string>
     <string name="login_url_hint">cloud.example.org</string>
     <string name="login_connect">Connect</string>
     <string name="login_error_empty">Enter the address of your Nextcloud server.</string>

@@ -36,7 +36,7 @@ class LoginStateSaverTest {
 
     @Test
     fun `a login being started is restored as the URL step, its request is lost`() {
-        assertEquals(LoginState.EnteringUrl(server), roundTrip(LoginState.Initiating(server)))
+        assertEquals(LoginState.EnteringUrl("cloud.example.org"), roundTrip(LoginState.Initiating(server)))
     }
 
     @Test

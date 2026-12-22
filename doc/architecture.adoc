@@ -281,11 +281,16 @@ stateDiagram-v2
 Every (state, event) pair, as `LoginStateMachineTest` checks them. "—" means the event is ignored: the state and the
 screen stay as they are and no effect runs.
 
+`EnteringUrl` holds the text of the address field, which shows a fixed `https://` in front of it. `ServerUrl.fieldText`
+drops a leading `https://` (any case) from what is typed or pasted, so it is not shown twice; `http://` and other
+schemes stay in the field, and `Submit` rejects them. `EnteringUrl(server)` below is `EnteringUrl.forServer(server)`:
+the server URL the app already knows, without its `https://`. On `Submit`, `ServerUrl.parse` adds `https://` again.
+
 |===
 | State \ event | `UrlChanged` | `Submit` | `InitiateSucceeded` | `InitiateFailed` | `Resumed` | `CheckAgain` | `ReopenBrowser` | `PollFinished` | `StartOver`
 
 | `EnteringUrl`
-| `EnteringUrl(text)`, error cleared
+| `EnteringUrl(text)` without a leading `https://`, error cleared
 | valid: `Initiating` + Initiate; invalid: `EnteringUrl` + URL error
 | —
 | —
@@ -459,6 +464,11 @@ stateDiagram-v2
     Missing --> Shown: entry stored later
     Shown --> Shown: entry changed (state, or content from a sync)
 ----
+
+The content blocks come from `EntryContent`, which parses the body with `HtmlContentParser` and adds the enclosure.
+An image enclosure comes first unless the body already shows it: as one of its images, or as the target of a link
+around one of them, since feeds like Work Chronicles show a resized copy that links to the original. An image block
+keeps the target of the link it is wrapped in for that check. Other enclosures become a link after the content.
 
 `Shown` keeps the last loaded entry when a sync removes it, so the entry stays readable while it is open. `Missing`
 on the page of the entry the view was opened at makes the screen return to the entry list with the message "This

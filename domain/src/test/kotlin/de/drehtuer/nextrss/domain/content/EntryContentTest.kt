@@ -62,6 +62,36 @@ class EntryContentTest {
     }
 
     @Test
+    fun `an image enclosure that a body image links to counts as shown (a resized copy linking to the original)`() {
+        val body = """<a href="https://cdn.example.org/42.png"><img src="https://cdn.example.org/w_1456/42.png"></a>"""
+        assertEquals(
+            listOf(Image("https://cdn.example.org/w_1456/42.png", null, null, link = "https://cdn.example.org/42.png")),
+            blocks(body, "image/jpeg", "https://cdn.example.org/42.png"),
+        )
+    }
+
+    @Test
+    fun `the link of a body image is compared as it would be loaded`() {
+        val body = """<a href="http://cdn.example.org/42.png"><img src="https://cdn.example.org/small/42.png"></a>"""
+        assertEquals(
+            listOf(Image("https://cdn.example.org/small/42.png", null, null, link = "http://cdn.example.org/42.png")),
+            blocks(body, "image/png", "https://cdn.example.org/42.png"),
+        )
+    }
+
+    @Test
+    fun `a body image linking elsewhere does not hide the enclosure`() {
+        val body = """<a href="/episode-42"><img src="/thumb.png"></a>"""
+        assertEquals(
+            listOf(
+                Image("https://comic.example.org/42.png", null, null),
+                Image("https://comic.example.org/thumb.png", null, null, link = "https://comic.example.org/episode-42"),
+            ),
+            blocks(body, "image/png", "https://comic.example.org/42.png"),
+        )
+    }
+
+    @Test
     fun `an image enclosure on its own gives an image`() {
         assertEquals(
             listOf(Image("https://comic.example.org/42.png", null, null)),

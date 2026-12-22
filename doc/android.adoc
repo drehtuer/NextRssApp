@@ -397,6 +397,11 @@ Compose UI test on Robolectric. User-visible text is in `res/values/strings.xml`
 
 === Login
 
+* The server address field shows a fixed `https://` in its `prefix` slot, so only the address is typed and it is
+clear that HTTPS is required (nextcloud-auth "Fixed HTTPS prefix"). Like the placeholder `cloud.example.org`,
+Material 3 shows the prefix once the field has focus or text. What the field holds is decided in `:domain` (see
+xref:architecture.adoc#login[login state machine]); a reconnect opens it with the account's server without its
+`https://`.
 * A `LifecycleResumeEffect` sends `Resumed` each time the login screen comes back to the foreground. That is the only
 automatic trigger for a poll (nextcloud-auth "Wait for return to the app").
 * Login pages from the controller's `browserRequests` are opened with `ACTION_VIEW`, so the user's default browser and
