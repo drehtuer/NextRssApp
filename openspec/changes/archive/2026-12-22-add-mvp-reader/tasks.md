@@ -12,7 +12,7 @@ The documentation in `doc/` (linked from the README) is kept in sync with the co
 - [x] 1.4 Add the approved dependencies (design.md §2) to the modules they belong to, and the test stack (JUnit 5, coroutines-test, MockWebServer, Robolectric, Compose UI test, glance-appwidget-testing, work-testing, AndroidX Test); verify a trivial test in each module passes with `./gradlew test`
 - [x] 1.5 Verify the module boundary: `:domain` and `:nextcloud` have no Android dependency on their classpath; verify `./gradlew :domain:dependencies :nextcloud:dependencies` lists no `android`/`androidx` artifacts
 - [x] 1.6 Configure JaCoCo per module (JVM plugin for `:domain`/`:nextcloud`, `enableUnitTestCoverage` and `isIncludeNoLocationClasses` for `:data`/`:app`, exclusions limited to generated code per design.md §14) and the root task `coverageReports`; verify it writes a line- and branch-coverage XML report for each of the four modules
-- [ ] 1.7 Add `.github/workflows/build.yml` running in `container: ghcr.io/drehtuer/android:latest@sha256:<digest>` with setup-gradle, a Robolectric cache, and `./gradlew coverageReports :app:assembleDebug :app:assembleDebugAndroidTest`; verify the workflow passes on a pull request
+- [x] 1.7 Add `.github/workflows/build.yml` running in `container: ghcr.io/drehtuer/android:latest@sha256:<digest>` with setup-gradle, a Robolectric cache, and `./gradlew coverageReports :app:assembleDebug :app:assembleDebugAndroidTest`; verify the workflow passes on a pull request
 - [x] 1.8 Add the GPLv3 `LICENSE`, the license notice in the README, `network_security_config.xml` without cleartext, disabled backup, and `BuildConfig` fields for `versionName`, `versionCode` and the repository URL; verify the merged manifest and that `BuildConfig` values are readable in a unit test
 - [x] 1.9 Add `.claude/CLAUDE.md` with the project's working rules (test-first, every public function tested, logic stays in `:domain`, Android-facing classes stay thin, exhaustive state machine tests, builds only through the devcontainer); verify it is consistent with design.md §14 and §15
 - [x] 1.10 Add the `testFixtures` source set to `:domain` for shared fakes; verify `:data` and `:app` test source sets can use a placeholder fake
@@ -64,9 +64,9 @@ The documentation in `doc/` (linked from the README) is kept in sync with the co
 ## 8. App UI with Material 3 defaults (`:app`)
 
 - [x] 8.1 Tests → implement `MainActivity` (edge-to-edge) and navigation (Login, EntryList, EntryView/{itemId}, Settings, Licenses; start destination by account state; deep link into EntryView with EntryList below); verify Robolectric navigation tests and an instrumented deep-link test on the emulator
-- [ ] 8.2 Tests → implement the Login screen and its ViewModel for every state of the login state machine (resume-triggered poll via lifecycle); verify Compose UI tests for each state and, on the Pixel 10a, a complete login against the user's instance
+- [x] 8.2 Tests → implement the Login screen and its ViewModel for every state of the login state machine (resume-triggered poll via lifecycle); verify Compose UI tests for each state and, on the Pixel 10a, a complete login against the user's instance
 - [x] 8.3 Tests → implement the Entry list screen and ViewModel (rows with title and feed, placeholder title, pull-to-refresh, empty state, sync error, reconnect prompt, settings action); verify Compose UI tests for each entry-list scenario
-- [ ] 8.4 Tests → implement the Entry view screen and ViewModel (header with localized date and optional author, block renderer with side padding, Coil without disk cache with placeholder and failure indicator, links to browser, attachment links, mark read on open, missing-entry handling); verify Compose UI tests for each entry-view scenario and, on device, that an opened entry is read on the server
+- [x] 8.4 Tests → implement the Entry view screen and ViewModel (header with localized date and optional author, block renderer with side padding, Coil without disk cache with placeholder and failure indicator, links to browser, attachment links, mark read on open, missing-entry handling); verify Compose UI tests for each entry-view scenario and, on device, that an opened entry is read on the server
 - [x] 8.5 Tests → implement the Settings screen (server URL, login name, logout with confirmation, version, repository link) and the Licenses screen (GPLv3 notice and third-party licenses, generated or hand-maintained per design.md Open Questions); verify Compose UI tests for each app-settings scenario
 
 ## 9. Home-screen widget (`:app`)
@@ -86,9 +86,13 @@ The documentation in `doc/` (linked from the README) is kept in sync with the co
 
 - [ ] 11.1 Run `./gradlew coverageReports lint` in the devcontainer and review line and branch coverage per module; verify no hand-written class in `:domain` or `:nextcloud` is below the coverage the user sets for SonarCloud, and that uncovered code in `:data`/`:app` is limited to thin adapters
 - [x] 11.2 Run `./gradlew connectedDebugAndroidTest` against the API 37 ATD emulator in the devcontainer; verify all instrumented tests pass
-- [ ] 11.3 On the Pixel 10a against the user's instance: log in, sync, read an entry from the app and one from the widget, confirm both are read in the Nextcloud web UI; read an entry in the web UI, refresh, confirm it disappears on the phone
+- [x] 11.3 On the Pixel 10a against the user's instance: log in, sync, read an entry from the app and one from the widget, confirm both are read in the Nextcloud web UI; read an entry in the web UI, refresh, confirm it disappears on the phone
 - [ ] 11.4 Offline round trip on the Pixel 10a: read entries in airplane mode, restart the app, go online, refresh; confirm the reads arrive on the server and the entries do not reappear
 - [ ] 11.5 Revoke the app password in Nextcloud settings, refresh; confirm the reconnect prompt appears and logging in again works
+
+## Carried over
+
+Checked on the Pixel 10a against the user's instance on 2026-12-22: login, sync, reads from the app and the widget arriving on the server, reads made in the web UI disappearing after a refresh, and logout with the widget's logged-out state. The open tasks above (2.4, 5.1, 9.4, 11.1, 11.4, 11.5) are carried over to `add-reader-usability`, section "0. Carried over from add-mvp-reader", so that this change can be archived before phase 2 builds on its specs. For 9.4, the widget picker shows no preview on the Pixel 10a, and the sizes, the refresh, Back from a tapped entry and the removal of a read entry from the widget are not checked yet; 0.3 carries all of them.
 
 ## Workflow follow-up
 

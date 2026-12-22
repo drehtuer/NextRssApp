@@ -23,7 +23,8 @@ import androidx.compose.ui.unit.sp
 
 /*
  * The Cloudsync design system (https://claude.ai/artifact/X3aFsDXLL1qTFopup2nsA4), shared with NextAlarm and
- * NextGallery, as the design handoff maps it to Material 3 (openspec/changes/add-mvp-reader/handoff/README.md).
+ * NextGallery, as the design handoff maps it to Material 3
+ * (openspec/changes/archive/2026-12-22-add-mvp-reader/handoff/README.md).
  * The colours are fixed; the wallpaper's colours are not used.
  */
 

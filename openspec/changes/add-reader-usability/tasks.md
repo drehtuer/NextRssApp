@@ -2,9 +2,20 @@
 
 Every task is test-first: write the tests from the spec scenarios, watch them fail, then implement until they pass. All Gradle commands run in the devcontainer with `devcontainer exec --workspace-folder . ./gradlew …`. When a task changes behaviour, a state machine, a screen transition, a request or the schema, it updates the matching document in `doc/` in the same commit. Check every AsciiDoc file with the `docs` image command from `.claude/CLAUDE.adoc` before pushing.
 
+## 0. Carried over from add-mvp-reader
+
+These tasks were still open when `add-mvp-reader` was archived (see its tasks.md, "Carried over"). Their numbers are those of that change.
+
+- [ ] 0.1 (MVP 2.4) Add fixtures of real item bodies exported from the user's Nextcloud News instance, including several webcomic feeds, and fixture tests asserting the expected blocks. Penny Arcade's comic items carry only `New Comic: <title>` and no image, which is the feed's content and not a parser fault. Verify that every fixture parses without exceptions.
+- [ ] 0.2 (MVP 5.1) Replace the hand-written `api/feeds.json` and `api/items.json` with sample JSON captured from the user's instance. Verify that the deserialization tests pass with it.
+- [ ] 0.3 (MVP 9.4) The widget picker on the Pixel 10a shows no preview. Find the cause from the launcher's log and fix it. Verify on the Pixel 10a that the picker shows the preview, that the small and large sizes work, that refresh updates the list, that a tapped entry opens with Back leading to the list, and that an entry read there disappears from a widget showing unread entries.
+- [ ] 0.4 (MVP 11.1) Review line and branch coverage per module against the threshold the user sets in SonarCloud. Verify that no hand-written class in `:domain` or `:nextcloud` is below it, and that uncovered code in `:data` and `:app` is limited to thin adapters.
+- [ ] 0.5 (MVP 11.4) Offline round trip on the Pixel 10a: read entries in airplane mode, restart the app, go online, refresh. Verify that the reads arrive on the server and the entries do not reappear.
+- [ ] 0.6 (MVP 11.5) Revoke the app password in Nextcloud's settings and refresh. Verify that the reconnect prompt appears and that logging in again works.
+
 ## 1. Prerequisite
 
-- [ ] 1.1 Archive `add-mvp-reader` once its open tasks are done or deliberately carried over (`openspec archive add-mvp-reader`). Verify that `openspec list --specs` lists `entry-list`, `entry-view`, `feed-sync`, `home-widget`, `nextcloud-auth` and `app-settings`, and that `openspec validate add-reader-usability --strict` reports no "target spec does not exist" notice.
+- [x] 1.1 Archive `add-mvp-reader` once its open tasks are done or deliberately carried over (`openspec archive add-mvp-reader`). Verify that `openspec list --specs` lists `entry-list`, `entry-view`, `feed-sync`, `home-widget`, `nextcloud-auth` and `app-settings`, and that `openspec validate add-reader-usability --strict` reports no "target spec does not exist" notice.
 
 ## 2. Domain: lists and filters (`:domain`)
 
