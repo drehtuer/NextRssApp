@@ -92,7 +92,7 @@ The documentation in `doc/` (linked from the README) is kept in sync with the co
 
 ## Carried over
 
-Checked on the Pixel 10a against the user's instance on 2026-12-22: login, sync, reads from the app and the widget arriving on the server, reads made in the web UI disappearing after a refresh, and logout with the widget's logged-out state. The open tasks above (2.4, 5.1, 9.4, 11.1, 11.4, 11.5) are carried over to `add-reader-usability`, section "0. Carried over from add-mvp-reader", so that this change can be archived before phase 2 builds on its specs. For 9.4, the widget picker shows no preview on the Pixel 10a.
+Checked on the Pixel 10a against the user's instance on 2026-12-22: login, sync, reads from the app and the widget arriving on the server, reads made in the web UI disappearing after a refresh, and logout with the widget's logged-out state. The open tasks above (2.4, 5.1, 9.4, 11.1, 11.4, 11.5) are carried over to `add-reader-usability`, section "0. Carried over from add-mvp-reader", so that this change can be archived before phase 2 builds on its specs. For 9.4, the widget picker shows no preview on the Pixel 10a, and the sizes, the refresh, Back from a tapped entry and the removal of a read entry from the widget are not checked yet; 0.3 carries all of them.
 
 ## Workflow follow-up
 
