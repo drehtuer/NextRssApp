@@ -2,6 +2,8 @@
 <!--
     The widget's sizes and preview (tasks.md 9.4). updatePeriodMillis is 0: the widget is redrawn when its entries or
     the sync status change, and never syncs on a schedule (feed-sync "No background sync").
+    The Pixel Launcher renders previewLayout; launchers such as Nova Launcher show only previewImage, which is the same
+    layout drawn by WidgetPreviewImageTest.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
@@ -10,6 +12,7 @@
     android:minHeight="110dp"
     android:minResizeWidth="110dp"
     android:minResizeHeight="110dp"
+    android:previewImage="@drawable/widget_preview_image"
     android:previewLayout="@layout/widget_preview"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="3"

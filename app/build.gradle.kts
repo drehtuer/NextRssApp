@@ -81,8 +81,14 @@ androidComponents {
     }
 }
 
+// `-PwriteWidgetPreview` makes WidgetPreviewImageTest redraw the picker's preview images in src/main/res instead of
+// comparing against them: ./gradlew :app:testDebugUnitTest --tests '*WidgetPreviewImageTest' -PwriteWidgetPreview
+val widgetPreviewResDir = providers.gradleProperty("writeWidgetPreview")
+    .map { layout.projectDirectory.dir("src/main/res").asFile.absolutePath }
+
 // Robolectric loads classes without a code source; JaCoCo skips those unless told otherwise.
 tasks.withType<Test>().configureEach {
+    widgetPreviewResDir.orNull?.let { systemProperty("nextrss.widgetPreview.resDir", it) }
     // Robolectric reads FileDescriptor internals through SharedSecrets, which Java 21 blocks by default.
     jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
     configure<JacocoTaskExtension> {
