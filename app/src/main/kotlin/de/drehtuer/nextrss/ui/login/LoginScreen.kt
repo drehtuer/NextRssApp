@@ -75,7 +75,12 @@ fun LoginScreen(state: LoginState, onEvent: (LoginEvent) -> Unit) {
                     is LoginState.WaitingForBrowser -> WaitingForBrowser(state, onEvent)
                     is LoginState.Polling -> Progress(R.string.login_checking)
                     is LoginState.Expired -> {
-                        Notice(R.drawable.ic_timer_off, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant, R.string.login_expired)
+                        Notice(
+                            R.drawable.ic_timer_off,
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            MaterialTheme.colorScheme.onSurfaceVariant,
+                            R.string.login_expired,
+                        )
                         Buttons { FilledButton(R.string.login_start_again) { onEvent(LoginEvent.StartOver) } }
                     }
                     is LoginState.LoggedIn -> Progress(R.string.login_logged_in)
@@ -92,10 +97,16 @@ private fun ColumnScope.EnteringUrl(state: LoginState.EnteringUrl, onEvent: (Log
         onValueChange = { onEvent(LoginEvent.UrlChanged(it)) },
         label = { Text(stringResource(R.string.login_url_label)) },
         placeholder = { Text(stringResource(R.string.login_url_hint)) },
+        // Only HTTPS is supported, so the scheme is not typed (nextcloud-auth "Fixed HTTPS prefix").
+        prefix = { Text(stringResource(R.string.login_url_prefix)) },
         singleLine = true,
         isError = state.error != null,
         supportingText = state.error?.let { error -> { FieldError(error.message()) } },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Uri,
+            imeAction = ImeAction.Go,
+            autoCorrectEnabled = false,
+        ),
         keyboardActions = KeyboardActions(onGo = { onEvent(LoginEvent.Submit) }),
         shape = MaterialTheme.shapes.small,
         modifier = Modifier.fillMaxWidth().testTag(LoginTags.URL_FIELD),
@@ -106,14 +117,24 @@ private fun ColumnScope.EnteringUrl(state: LoginState.EnteringUrl, onEvent: (Log
 @Composable
 private fun FieldError(text: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+        Icon(
+            painterResource(R.drawable.ic_error),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(18.dp),
+        )
         Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
 }
 
 @Composable
 private fun ColumnScope.WaitingForBrowser(state: LoginState.WaitingForBrowser, onEvent: (LoginEvent) -> Unit) {
-    Notice(R.drawable.ic_open_in_browser, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer, R.string.login_waiting)
+    Notice(
+        R.drawable.ic_open_in_browser,
+        MaterialTheme.colorScheme.primaryContainer,
+        MaterialTheme.colorScheme.onPrimaryContainer,
+        R.string.login_waiting,
+    )
     if (state.notFinished || state.error != null) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.notFinished) Banner(BannerStyle.INFO, stringResource(R.string.login_not_finished))
@@ -122,7 +143,10 @@ private fun ColumnScope.WaitingForBrowser(state: LoginState.WaitingForBrowser, o
     }
     Buttons {
         FilledButton(R.string.login_check_again) { onEvent(LoginEvent.CheckAgain) }
-        OutlinedButton(onClick = { onEvent(LoginEvent.ReopenBrowser) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+        OutlinedButton(
+            onClick = { onEvent(LoginEvent.ReopenBrowser) },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) {
             Text(stringResource(R.string.login_reopen_browser))
         }
         TextButton(onClick = { onEvent(LoginEvent.StartOver) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
@@ -160,7 +184,8 @@ private fun Progress(text: Int) {
 }
 
 /** The server not reached looks offline; an answer with an error looks like an error. */
-private fun ServiceError.bannerStyle(): BannerStyle = if (this is ServiceError.Server) BannerStyle.ERROR else BannerStyle.OFFLINE
+private fun ServiceError.bannerStyle(): BannerStyle =
+    if (this is ServiceError.Server) BannerStyle.ERROR else BannerStyle.OFFLINE
 
 private fun LoginError.message(): Int = when (this) {
     is LoginError.Url -> when (problem) {

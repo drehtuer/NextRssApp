@@ -21,6 +21,14 @@ The app SHALL ask for the Nextcloud server URL when no account is configured. Th
 - **WHEN** the user enters `cloud.example.org` without a scheme
 - **THEN** the app treats it as `https://cloud.example.org`
 
+#### Scenario: Fixed HTTPS prefix
+- **WHEN** the server URL field has focus or contains an address
+- **THEN** the app shows a fixed `https://` in front of the address, so that only the address is entered
+
+#### Scenario: Pasted HTTPS URL
+- **WHEN** the user pastes `https://cloud.example.org` into the server URL field
+- **THEN** the field shows `cloud.example.org` after the fixed `https://`, and login proceeds with `https://cloud.example.org`
+
 ### Requirement: Browser-based login
 The app SHALL authenticate using Nextcloud Login Flow v2: it initiates the flow on the server and opens the returned login page in the phone's browser. The user's Nextcloud password MUST NOT be entered into the app.
 
