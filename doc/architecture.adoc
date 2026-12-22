@@ -161,7 +161,7 @@ are harmless, because the server's state changes are idempotent.
 
 == State machines
 
-The app's behaviour is driven by six state machines. Each one has a defined state for every input; inputs a state does
+The app's behaviour is driven by eight state machines. Each one has a defined state for every input; inputs a state does
 not handle are ignored and leave the state unchanged.
 
 |===
@@ -180,8 +180,16 @@ not handle are ignored and leave the state unchanged.
 | `Idle`, `Running`, `Failed(error)`
 
 | <<entry-view,Entry view>>
-| `:app` `EntryViewModel`
+| `:domain` `LoadEntry`, one per page
 | `Loading`, `Shown`, `Missing`
+
+| <<entry-pager,Entry pager>>
+| `:domain` `EntryPagerSession`, per entry of the session
+| `Unread`, `Read`, `KeptUnread`
+
+| <<immersive-mode,Immersive mode>>
+| `:domain` `ImmersiveMode`
+| `OFF`, `HIDDEN`, `SHOWN`
 
 | <<logout-dialog,Logout dialog>>
 | `:app` `SettingsViewModel`
@@ -437,19 +445,117 @@ A failure stays visible until the next sync succeeds. Logout cancels and prunes 
 
 === Entry view
 
-`EntryViewModel` opens the entry once with the `OpenEntry` use case, which loads it, turns its body into content blocks
-and marks it read.
+Each page of the entry view loads its entry with the `LoadEntry` use case when the page is first composed. Its `Flow`
+turns the entry's body and enclosure into content blocks and emits again whenever the stored entry changes, for
+example when it is starred or marked unread; the blocks are parsed again only when the body, link or enclosure
+changed. `LoadEntry` does not mark anything read; the <<entry-pager,entry pager>> decides that.
 
 [source,mermaid]
 ----
 stateDiagram-v2
     [*] --> Loading
-    Loading --> Shown: entry stored, marked read
+    Loading --> Shown: entry stored
     Loading --> Missing: entry not stored
+    Missing --> Shown: entry stored later
+    Shown --> Shown: entry changed (state, or content from a sync)
 ----
 
-`Shown` keeps the loaded entry, so the entry stays readable although marking it read removed it from the database.
-`Missing` makes the screen return to the entry list with the message "This entry is no longer available".
+`Shown` keeps the last loaded entry when a sync removes it, so the entry stays readable while it is open. `Missing`
+makes the screen return to the entry list with the message "This entry is no longer available".
+
+=== Entry pager
+
+`EntryPagerSession` is one visit of the entry view. When it opens, it takes a `PagerSnapshot`: the ids of the list the
+entry was opened from (`EntryStore.entryIds(list)`), read once, and the page of the opened entry. An entry that is no
+longer in its list is shown on its own. The pages stay the same while the entry view is open, so entries read while
+swiping stay where they were, and the pager stops at the first and the last entry. The ViewModel keeps the snapshot
+and the entries kept unread in its `SavedStateHandle`, so they survive process death.
+
+Within a session each entry is in one of three states. Only the page the pager settles on is marked read
+(`onSettled(page)`), never a prefetched neighbour. An entry the user marks unread (`onMarkUnread(itemId)`) is kept
+unread until the entry view is left; a new session starts with nothing kept unread.
+
+[source,mermaid]
+----
+stateDiagram-v2
+    [*] --> Unread: page of an unread entry
+    [*] --> Read: page of a read entry
+    Unread --> Read: settled / MarkRead
+    Unread --> KeptUnread: mark unread
+    Read --> Read: settled
+    Read --> KeptUnread: mark unread / MarkUnread
+    KeptUnread --> KeptUnread: settled, mark unread
+    KeptUnread --> [*]: entry view left
+----
+
+|===
+| State \ event | `onSettled(page)` | `onMarkUnread(itemId)`
+
+| `Unread`
+| `Read`, `MarkRead` runs (flag, queued op, `onChanged`)
+| `KeptUnread`, nothing to change on the item
+
+| `Read`
+| ignored: the entry is already read
+| `KeptUnread`, `MarkUnread` runs
+
+| `KeptUnread`
+| ignored: the entry is not marked read again
+| ignored: the entry is already unread
+|===
+
+The calls of a session run one after another, so a mark unread right after opening cannot be overtaken by the
+mark-read of the same page.
+
+=== Immersive mode
+
+The immersive reading mode of the entry view, `ImmersiveMode.transition(state, event)` in `:domain`. `transition`
+returns the next state and, for `TOGGLE`, the preference to store in `settings.immersive`. An entry view starts in
+`HIDDEN` when the preference is on, otherwise in `OFF` (`ImmersiveMode.start`), so the next entry and the next app
+start are immersive again until the user turns it off.
+
+[source,mermaid]
+----
+stateDiagram-v2
+    [*] --> OFF: preference off
+    [*] --> HIDDEN: preference on
+    OFF --> HIDDEN: TOGGLE / store on
+    HIDDEN --> OFF: TOGGLE / store off
+    SHOWN --> OFF: TOGGLE / store off
+    HIDDEN --> SHOWN: TAP_CONTENT
+    SHOWN --> HIDDEN: TAP_CONTENT or SCROLL
+    HIDDEN --> OFF: LEAVE
+    SHOWN --> OFF: LEAVE
+----
+
+Every (state, event) pair, as `ImmersiveModeTest` checks them. "—" means the event is ignored.
+
+|===
+| State \ event | `TOGGLE` | `TAP_CONTENT` | `SCROLL` | `LEAVE`
+
+| `OFF`
+| `HIDDEN`, store on
+| —
+| —
+| —
+
+| `HIDDEN`
+| `OFF`, store off
+| `SHOWN`
+| —
+| `OFF`, preference kept
+
+| `SHOWN`
+| `OFF`, store off
+| `HIDDEN`
+| `HIDDEN`
+| `OFF`, preference kept
+|===
+
+* `ImmersiveState.controlsVisible` (`OFF`, `SHOWN`) says whether the app bar, its actions and the system bars are
+shown; `ImmersiveState.immersive` (`HIDDEN`, `SHOWN`) is the state of the toggle.
+* `TAP_CONTENT` is a tap on the page background, after links and images consumed their own taps.
+* `LEAVE` restores the system bars when the entry view is left; the stored preference stays on.
 
 === Logout dialog
 
@@ -474,7 +580,9 @@ navigation shows the login.
 
 === Widget
 
-`widgetState()` in `:domain` derives the widget's state from the account, the unread entries and the sync status.
+`widgetState()` in `:domain` derives one widget's state from the account, the widget's `EntryList` and its title, the
+list's entries and the sync status. Each widget has its own list (`ReaderSettings.widgetList(appWidgetId)`, all unread
+by default); a widget offers the state filters `WIDGET_STATE_FILTERS`, Unread and Starred.
 
 |===
 | Account | Widget state | Shown
@@ -488,8 +596,8 @@ navigation shows the login.
 | "No Nextcloud account is connected. Tap to log in."
 
 | `LoggedIn`, `NeedsReconnect`
-| `Entries(entries, refreshing, failed)`
-| up to 50 entries, or "Nothing unread"; refresh button, progress while `Running`, error icon while a problem is reported
+| `Entries(list, title, entries, refreshing, failed)`
+| the list's title in the header; up to 50 entries with a star marker on starred ones, or the empty state of `emptyKind` ("Nothing unread", "Nothing starred"); refresh button, progress while `Running`, error icon while a problem is reported
 |===
 
 == Screens and transitions
@@ -760,11 +868,13 @@ starred read entries.
 
 [source,text]
 ----
-EntryViewModel -> OpenEntry(itemId)
-  -> EntryStore.entry(itemId)              null: Missing
-  -> EntryContent.blocks(body, url, enclosure)
-  -> MarkRead(itemId)                      EntryStore.setRead: one transaction, unread = false, queue (READ, true)
-       -> onChanged                        prompt delivery of the queued changes, widget update
+EntryPagerSession.open(store, list, itemId)   snapshot = EntryStore.entryIds(list), or [itemId]
+  per page: LoadEntry(itemId)                Flow: EntryStore.entry(itemId) + EntryContent.blocks(...); null: Missing
+  page settled: session.onSettled(page)      unless kept unread:
+    -> MarkRead(itemId)                      EntryStore.setRead: one transaction, unread = false, queue (READ, true)
+         -> onChanged                        prompt delivery of the queued changes, widget update
+  mark unread: session.onMarkUnread(itemId)  -> MarkUnread(itemId), kept unread for the session
+  star: SetStarred(itemId, starred)          -> EntryStore.setStarred, queue (STARRED, starred), onChanged
 ----
 
 *What the widget and the list show:* `entryListState()` and `widgetState()` in `:domain` combine the account state, the

@@ -36,9 +36,9 @@ These tasks were still open when `add-mvp-reader` was archived (see its tasks.md
 
 ## 4. Domain: entry pager and immersive mode (`:domain`)
 
-- [ ] 4.1 Tests, then implement `EntryPagerSession`: a snapshot taken from `entryIds(list)`, with a fallback to `[itemId]`; the start index; `onSettled(page)`, which marks read unless the item is kept unread; and `onMarkUnread`. Split `OpenEntry` into `LoadEntry` and the session's mark-read decision. Verify the tests for every "Swipe between entries" and "Mark read on open" scenario.
-- [ ] 4.2 Tests, then implement the `ImmersiveMode` state machine (Off, Hidden, Shown × Toggle, TapContent, Scroll, Leave). Verify a test for each of the 12 (state, event) pairs, the ignored ones included, and for the start state from the preference.
-- [ ] 4.3 Tests, then extend `widgetState()` with the widget's `EntryList`, title, empty kind and star markers. Verify the tests for the home-widget "Widget states" and "Header name" scenarios.
+- [x] 4.1 Tests, then implement `EntryPagerSession`: a snapshot taken from `entryIds(list)`, with a fallback to `[itemId]`; the start index; `onSettled(page)`, which marks read unless the item is kept unread; and `onMarkUnread`. Split `OpenEntry` into `LoadEntry` and the session's mark-read decision. Verify the tests for every "Swipe between entries" and "Mark read on open" scenario.
+- [x] 4.2 Tests, then implement the `ImmersiveMode` state machine (Off, Hidden, Shown × Toggle, TapContent, Scroll, Leave). Verify a test for each of the 12 (state, event) pairs, the ignored ones included, and for the start state from the preference.
+- [x] 4.3 Tests, then extend `widgetState()` with the widget's `EntryList`, title, empty kind and star markers. Verify the tests for the home-widget "Widget states" and "Header name" scenarios.
 - [ ] 4.4 Add the entry pager and immersive-mode state machines to `doc/architecture.adoc` as Mermaid diagrams, and replace "runs `OpenEntry` once" in the entry view section of `doc/android.adoc` with `LoadEntry` and the session's mark-read decision. Verify that both render without warnings.
 
 ## 5. Nextcloud client (`:nextcloud`)
