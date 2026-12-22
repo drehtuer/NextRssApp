@@ -29,6 +29,7 @@ import de.drehtuer.nextrss.domain.entry.TestData.feed
 import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.domain.login.PollResult
 import de.drehtuer.nextrss.domain.service.ServiceError
+import de.drehtuer.nextrss.ui.entries.EntryListTags
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -274,5 +275,39 @@ class NavigationTest {
 
         waitFor(string(R.string.login_title))
         compose.onNodeWithText(TestApplication.CREDENTIALS.serverUrl).assertExists()
+    }
+
+    // Phase 2: choosing the list.
+
+    @Test
+    fun `a folder and filter chosen in the list are shown again after a restart (Reopening the app)`() {
+        val comic = item(20, 3, title = "Starred comic", pubDate = 2_000, starred = true, unread = false)
+        loggedInWith("Episode 42")
+        runBlocking {
+            container.localStore.apply(
+                SyncPlan(
+                    listOf(feed(3, "Comic Feed", folderId = 5)),
+                    itemsToUpsert = listOf(comic),
+                    foldersToUpsert = listOf(de.drehtuer.nextrss.domain.entry.TestData.folder(5, "Comics")),
+                ),
+            )
+        }
+        launch()
+        waitFor("Episode 42")
+
+        compose.onNodeWithContentDescription(string(R.string.entries_open_drawer)).performClick()
+        compose.onNode(hasText("Comics") and androidx.compose.ui.test.hasTestTag(EntryListTags.SOURCE)).performClick()
+        compose.onNodeWithText(string(R.string.entries_filter_starred)).performClick()
+        waitFor("Starred comic")
+        waitUntilGone("Episode 42")
+
+        scenario!!.close()
+        launch()
+
+        waitFor("Starred comic")
+        // The title; the drawer's row is in the tree too, off screen.
+        compose.onNode(hasText("Comics") and !androidx.compose.ui.test.hasTestTag(EntryListTags.SOURCE)).assertExists()
+        compose.onNodeWithText("Episode 42").assertDoesNotExist()
+        assertEquals(EntryList(StateFilter.STARRED, EntrySource.Folder(5)), app.settings.settings.value.appList)
     }
 }

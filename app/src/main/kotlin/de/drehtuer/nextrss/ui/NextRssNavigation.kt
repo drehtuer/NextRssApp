@@ -25,7 +25,10 @@ import de.drehtuer.nextrss.AppContainer
 import de.drehtuer.nextrss.domain.account.AccountState
 import de.drehtuer.nextrss.domain.account.serverUrl
 import de.drehtuer.nextrss.domain.entry.EntryList
+import de.drehtuer.nextrss.domain.entry.EntrySource
+import de.drehtuer.nextrss.domain.entry.StateFilter
 import de.drehtuer.nextrss.domain.login.LoginEvent
+import de.drehtuer.nextrss.ui.entries.EntryListActions
 import de.drehtuer.nextrss.ui.entries.EntryListScreen
 import de.drehtuer.nextrss.ui.entries.EntryListViewModel
 import de.drehtuer.nextrss.ui.entry.EntryScreen
@@ -117,15 +120,29 @@ private fun NavGraphBuilder.entryListScreen(container: AppContainer, nav: NavHos
     composable<EntriesRoute> { entry ->
         val vm = viewModel { EntryListViewModel(container) }
         val state by vm.state.collectAsStateWithLifecycle()
+        val sources by vm.sources.collectAsStateWithLifecycle()
         val missing by entry.savedStateHandle.getStateFlow(ENTRY_MISSING, false).collectAsStateWithLifecycle()
         EntryListScreen(
             state = state,
+            sources = sources,
             entryMissing = missing,
-            onRefresh = vm::refresh,
-            onOpen = { nav.navigate(EntryRoute(it, state?.list ?: EntryList.DEFAULT)) },
-            onSettings = { nav.navigate(SettingsRoute) },
-            onReconnect = { nav.navigate(LoginRoute(container.account.state.value.serverUrl)) },
-            onEntryMissingShown = { entry.savedStateHandle[ENTRY_MISSING] = false },
+            actions = object : EntryListActions {
+                override fun onRefresh() = vm.refresh()
+
+                override fun onOpen(itemId: Long) = nav.navigate(EntryRoute(itemId, state?.list ?: EntryList.DEFAULT))
+
+                override fun onSettings() = nav.navigate(SettingsRoute)
+
+                override fun onReconnect() = nav.navigate(LoginRoute(container.account.state.value.serverUrl))
+
+                override fun onEntryMissingShown() {
+                    entry.savedStateHandle[ENTRY_MISSING] = false
+                }
+
+                override fun onSource(source: EntrySource) = vm.chooseSource(source)
+
+                override fun onFilter(filter: StateFilter) = vm.chooseFilter(filter)
+            },
         )
     }
 }

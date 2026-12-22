@@ -348,7 +348,9 @@ transitions are listed in xref:architecture.adoc#screens-and-transitions[Archite
 | `EntriesRoute`
 | `EntryListScreen`
 | `EntryListViewModel`
-| exposes `container.entryListState`, which shows `settings.appList`; refresh = `syncController.requestSync()`
+| exposes `container.entryListState`, which shows `settings.appList`, and the drawer's `sourceTree()` of the stored
+folders, feeds and unread counts; a chosen source or filter is stored in `settings.appList`; refresh =
+`syncController.requestSync()`
 
 | `EntryRoute(itemId, list)`
 | `EntryScreen`
@@ -385,6 +387,25 @@ its existing Nextcloud session are used. Without a browser the request is droppe
 retry it.
 * When the login succeeds, `AppContainer.loggedIn()` stores the credentials and starts the first sync; the navigation
 then shows the entry list.
+
+=== Entry list
+
+* The top bar shows the list's title (`EntryListState.title`: "All feeds", the folder name or the feed title). Its
+navigation icon opens a Material 3 `ModalNavigationDrawer`, and the settings action is at its end.
+* The drawer (`SourceDrawer`) shows the rows of `SourceTree.rows` in their order: "All feeds", each folder followed by
+its feeds, indented, then the feeds without a folder. Every row shows its unread count, also 0. The row of the current
+source is selected and its icon is a checkmark; the others show an inbox, folder or feed icon. Choosing a row closes
+the drawer and calls `EntryListViewModel.chooseSource`, which keeps the state filter.
+* Below the top bar a `SingleChoiceSegmentedButtonRow` offers Unread, Read and Starred. The active segment is selected
+and shows Material's checkmark; choosing another calls `chooseFilter`, which keeps the source.
+* Both choices only rewrite `ReaderSettings.appList` (`settings.update`). The list follows the stored value through
+`container.entryListState`, so the chosen list is the same after the ViewModel is recreated and after a restart
+(entry-list "Remembered list").
+* Rows: an unread title is `onSurface` in medium weight, a read title `onSurfaceVariant` in normal weight, and a read
+row carries the state description "Read" for screen readers. A starred row ends with a filled star icon (content
+description "Starred"), so read and starred are not told by colour alone.
+* The empty state names what is missing from `EntryListState.emptyKind`: "Nothing unread", "Nothing read recently"
+(the Read list holds only the entries of the sync window) or "Nothing starred", each with "Pull down to refresh.".
 
 === Entry view
 
