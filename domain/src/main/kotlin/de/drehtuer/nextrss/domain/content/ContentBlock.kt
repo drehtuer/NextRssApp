@@ -15,8 +15,11 @@ sealed interface ContentBlock {
 
     data class Quote(val blocks: List<ContentBlock>) : ContentBlock
 
-    /** An image to load over HTTPS from [url]. [alt] and [title] are kept for the alt-text option of a later phase. */
-    data class Image(val url: String, val alt: String?, val title: String?) : ContentBlock
+    /**
+     * An image to load over HTTPS from [url]. [alt] and [title] are kept for the alt-text option of a later phase.
+     * [link] is the target of the link the image is wrapped in, if any, often the full-size copy of the image.
+     */
+    data class Image(val url: String, val alt: String?, val title: String?, val link: String? = null) : ContentBlock
 
     // A plain object: there is only one, so the generated members of a data object add nothing.
     object Rule : ContentBlock

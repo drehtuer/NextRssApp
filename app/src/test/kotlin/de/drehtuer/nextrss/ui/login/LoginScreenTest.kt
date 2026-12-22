@@ -49,8 +49,24 @@ class LoginScreenTest {
 
     @Test
     fun `the entered URL is shown`() {
-        show(LoginState.EnteringUrl("https://cloud.example.org"))
-        compose.onNodeWithText("https://cloud.example.org").assertIsDisplayed()
+        show(LoginState.EnteringUrl("cloud.example.org"))
+        compose.onNodeWithText("cloud.example.org").assertIsDisplayed()
+    }
+
+    private fun prefix() = compose.onNodeWithText(context.getString(R.string.login_url_prefix), useUnmergedTree = true)
+
+    @Test
+    fun `the empty address field shows the fixed https prefix and the hint once it has focus (Fixed HTTPS prefix)`() {
+        show(LoginState.EnteringUrl())
+        compose.onNodeWithTag(LoginTags.URL_FIELD).performClick()
+        prefix().assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.login_url_hint), useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a filled address field shows the fixed https prefix before the address (Fixed HTTPS prefix)`() {
+        show(LoginState.EnteringUrl("cloud.example.org"))
+        prefix().assertIsDisplayed()
     }
 
     @Test
@@ -117,7 +133,15 @@ class LoginScreenTest {
 
     @Test
     fun `a check that failed says why`() {
-        show(LoginState.WaitingForBrowser(server, start, Instant.EPOCH, notFinished = true, error = ServiceError.Connectivity))
+        show(
+            LoginState.WaitingForBrowser(
+                server,
+                start,
+                Instant.EPOCH,
+                notFinished = true,
+                error = ServiceError.Connectivity,
+            ),
+        )
         text(R.string.error_unreachable).assertIsDisplayed()
         compose.onNodeWithTag(BannerTags.INFO).assertIsDisplayed()
         compose.onNodeWithTag(BannerTags.OFFLINE).assertIsDisplayed()
@@ -125,7 +149,15 @@ class LoginScreenTest {
 
     @Test
     fun `a check the server answered with an error is shown in the error style`() {
-        show(LoginState.WaitingForBrowser(server, start, Instant.EPOCH, notFinished = true, error = ServiceError.Server(500)))
+        show(
+            LoginState.WaitingForBrowser(
+                server,
+                start,
+                Instant.EPOCH,
+                notFinished = true,
+                error = ServiceError.Server(500),
+            ),
+        )
         text(R.string.error_server).assertIsDisplayed()
         compose.onNodeWithTag(BannerTags.ERROR).assertIsDisplayed()
     }

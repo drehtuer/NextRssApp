@@ -48,4 +48,39 @@ class ServerUrlTest {
     fun `malformed URLs are rejected`(input: String) {
         assertEquals(ServerUrl.Invalid(ServerUrl.Problem.MALFORMED), ServerUrl.parse(input))
     }
+
+    // nextcloud-auth "Pasted HTTPS URL": the field shows https:// before the address, so a pasted one is dropped.
+    @ParameterizedTest(name = "''{0}'' -> ''{1}''")
+    @CsvSource(
+        "https://cloud.example.org,               cloud.example.org",
+        "HTTPS://Cloud.Example.org/nextcloud,     Cloud.Example.org/nextcloud",
+        "'  https://cloud.example.org',           cloud.example.org",
+        "https://,                                ''",
+        "https://https://cloud.example.org,       https://cloud.example.org",
+    )
+    fun `the address field drops a leading https because it shows one`(input: String, expected: String) {
+        assertEquals(expected, ServerUrl.fieldText(input))
+    }
+
+    @ParameterizedTest(name = "''{0}''")
+    @ValueSource(
+        strings = [
+            "", "cloud.example.org", " cloud.example.org", "https:/", "http://cloud.example.org",
+            "ftp://cloud.example.org", "cloud.example.org/https://",
+        ],
+    )
+    fun `the address field keeps everything else, so that other schemes are still rejected`(input: String) {
+        assertEquals(input, ServerUrl.fieldText(input))
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(
+        strings = [
+            "https://cloud.example.org", "HTTPS://cloud.example.org:8443/nc", "http://cloud.example.org",
+            "cloud.example.org",
+        ],
+    )
+    fun `the field text parses like what was entered`(input: String) {
+        assertEquals(ServerUrl.parse(input), ServerUrl.parse(ServerUrl.fieldText(input)))
+    }
 }

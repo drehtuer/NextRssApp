@@ -60,7 +60,7 @@ class LoginControllerTest {
         controller.dispatch(LoginEvent.Submit)
         runCurrent()
 
-        assertEquals(EnteringUrl("https://cloud.example.org", LoginError.NotNextcloud), controller.state.value)
+        assertEquals(EnteringUrl("cloud.example.org", LoginError.NotNextcloud), controller.state.value)
     }
 
     @Test

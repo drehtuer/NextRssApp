@@ -18,7 +18,7 @@ class LoginViewModel(container: AppContainer, saved: SavedStateHandle, serverUrl
         service = container.loginFlowService,
         onCredentials = container::loggedIn,
         scope = viewModelScope,
-        initial = LoginStateSaver.restore(saved) ?: LoginState.EnteringUrl(serverUrl.orEmpty()),
+        initial = LoginStateSaver.restore(saved) ?: LoginState.EnteringUrl.forServer(serverUrl.orEmpty()),
     )
 
     val state: StateFlow<LoginState> = controller.state
