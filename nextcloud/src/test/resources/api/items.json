@@ -44,6 +44,29 @@
       "feedId": 40,
       "unread": false,
       "starred": false
+    },
+    {
+      "id": 3446,
+      "guid": "https://blog.example.org/2013/04/kept",
+      "guidHash": "d41d8cd98f00b204e9800998ecf8427e",
+      "url": "https://blog.example.org/2013/04/kept",
+      "title": "Read and starred",
+      "author": "Bo Blogger",
+      "pubDate": 1367269000,
+      "updatedDate": null,
+      "body": "<p>Worth keeping.</p>",
+      "enclosureMime": null,
+      "enclosureLink": null,
+      "mediaThumbnail": null,
+      "mediaDescription": null,
+      "feedId": 40,
+      "unread": false,
+      "starred": true,
+      "filtered": false,
+      "rtl": false,
+      "lastModified": 1367273003,
+      "fingerprint": "0123456789abcdef0123456789abcdef",
+      "contentHash": "08ffbcf94bd95a1faa6e9e799cc29054"
     }
   ]
 }

@@ -86,6 +86,9 @@ object Nextcloud {
 
 private interface NewsApi {
     @GET
+    suspend fun folders(@Url url: String, @Tag credentials: Credentials): FoldersResponse
+
+    @GET
     suspend fun feeds(@Url url: String, @Tag credentials: Credentials): FeedsResponse
 
     @GET
@@ -98,8 +101,9 @@ private interface NewsApi {
         @Tag credentials: Credentials,
     ): ItemsResponse
 
+    /** `/items/{read,unread,star,unstar}/multiple`; v1-3 routes these only for `POST`. */
     @POST
-    suspend fun markRead(@Url url: String, @Body body: ItemIdsRequest, @Tag credentials: Credentials): Response<Unit>
+    suspend fun changeState(@Url url: String, @Body body: ItemIdsRequest, @Tag credentials: Credentials): Response<Unit>
 }
 
 private interface LoginApi {
@@ -119,27 +123,64 @@ private interface LoginApi {
 }
 
 /** News API v1-3 (https://nextcloud.github.io/news/api/api-v1-3/). */
-private class NextcloudNewsService(private val api: NewsApi, private val credentials: () -> Credentials?) : NewsService {
-    override suspend fun feeds(): ServiceResult<List<Feed>> = authenticated { c ->
-        api.feeds("${base(c)}/feeds", c).toFeeds()
+private class NextcloudNewsService(private val api: NewsApi, private val credentials: () -> Credentials?) :
+    NewsService {
+    override suspend fun folders(): ServiceResult<List<de.drehtuer.nextrss.domain.entry.Folder>> =
+        authenticated(credentials()) { c -> api.folders("${c.newsApi}/folders", c).toFolders() }
+
+    override suspend fun feeds(): ServiceResult<List<Feed>> =
+        authenticated(credentials()) { c -> api.feeds("${c.newsApi}/feeds", c).toFeeds() }
+
+    override suspend fun unreadItems(): ServiceResult<List<Item>> =
+        authenticated(credentials()) { c -> api.itemList(c, ALL_ITEMS, getRead = false, batchSize = WHOLE_LIST) }
+
+    // The server's order is newest id first, so a batch of [limit] items is the newest [limit].
+    override suspend fun recentItems(limit: Int): ServiceResult<List<Item>> {
+        require(limit > 0) { "limit must be positive: $limit" }
+        return authenticated(credentials()) { c -> api.itemList(c, ALL_ITEMS, getRead = true, batchSize = limit) }
     }
 
-    // type 3 = all items of all feeds, id 0 = no particular feed or folder, batchSize -1 = all at once.
-    override suspend fun unreadItems(): ServiceResult<List<Item>> = authenticated { c ->
-        api.items("${base(c)}/items", type = 3, id = 0, getRead = false, batchSize = -1, credentials = c).toUnreadItems()
-    }
+    // getRead=false is refused for starred items (HTTP 200 with only a message), so all starred ones, read or not.
+    override suspend fun starredItems(): ServiceResult<List<Item>> =
+        authenticated(credentials()) { c -> api.itemList(c, STARRED_ITEMS, getRead = true, batchSize = WHOLE_LIST) }
 
-    override suspend fun markRead(itemIds: Collection<Long>): ServiceResult<Unit> {
+    override suspend fun markRead(itemIds: Collection<Long>): ServiceResult<Unit> = changeState("read", itemIds)
+
+    override suspend fun markUnread(itemIds: Collection<Long>): ServiceResult<Unit> = changeState("unread", itemIds)
+
+    override suspend fun star(itemIds: Collection<Long>): ServiceResult<Unit> = changeState("star", itemIds)
+
+    override suspend fun unstar(itemIds: Collection<Long>): ServiceResult<Unit> = changeState("unstar", itemIds)
+
+    /** `POST /items/{action}/multiple`; nothing is sent for no items. */
+    private suspend fun changeState(action: String, itemIds: Collection<Long>): ServiceResult<Unit> {
         if (itemIds.isEmpty()) return ServiceResult.Success(Unit)
-        return authenticated { c -> api.markRead("${base(c)}/items/read/multiple", ItemIdsRequest(itemIds.toList()), c).orThrow() }
+        return authenticated(credentials()) { c ->
+            api.changeState("${c.newsApi}/items/$action/multiple", ItemIdsRequest(itemIds.toList()), c).orThrow()
+        }
     }
+}
 
-    private fun base(c: Credentials) = "${c.serverUrl}/index.php/apps/news/api/v1-3"
+/** The `type` of `GET /items` for every item of every feed. */
+private const val ALL_ITEMS = 3
 
-    private suspend fun <T> authenticated(block: suspend (Credentials) -> T): ServiceResult<T> {
-        val current = credentials() ?: return ServiceResult.Failure(ServiceError.Authentication)
-        return request { block(current) }
-    }
+/** The `type` of `GET /items` for the starred items. */
+private const val STARRED_ITEMS = 2
+
+/** The `batchSize` of `GET /items` for the whole list at once. */
+private const val WHOLE_LIST = -1
+
+/** The root of the News API of the account's instance. */
+private val Credentials.newsApi get() = "$serverUrl/index.php/apps/news/api/v1-3"
+
+/** `GET /items` of no particular feed or folder (`id=0`), as the all-items and starred types require. */
+private suspend fun NewsApi.itemList(c: Credentials, type: Int, getRead: Boolean, batchSize: Int): List<Item> =
+    items("${c.newsApi}/items", type, id = 0, getRead, batchSize, c).toItems()
+
+/** Runs [block] with [credentials]; without an account it fails as unauthenticated and sends nothing. */
+private suspend fun <T> authenticated(credentials: Credentials?, block: suspend (Credentials) -> T): ServiceResult<T> {
+    if (credentials == null) return ServiceResult.Failure(ServiceError.Authentication)
+    return request { block(credentials) }
 }
 
 /** Nextcloud Login Flow v2 (https://docs.nextcloud.com/server/latest/developer_manual/client_apis/LoginFlow/). */
@@ -163,12 +204,14 @@ private class NextcloudLoginFlowService(private val api: LoginApi) : LoginFlowSe
         if (!response.isSuccessful) return PollResult.Failed(httpError(response.code()))
         val granted = response.body() ?: return PollResult.Failed(ServiceError.Server(null))
         // The address the server reports for itself must be HTTPS too.
-        val server = ServerUrl.parse(granted.server) as? ServerUrl.Valid ?: return PollResult.Failed(ServiceError.Server(null))
+        val server = ServerUrl.parse(granted.server) as? ServerUrl.Valid
+            ?: return PollResult.Failed(ServiceError.Server(null))
         return PollResult.Granted(Credentials(server.url, granted.loginName, granted.appPassword))
     }
 
     override suspend fun revokeAppPassword(credentials: Credentials): ServiceResult<Unit> = request {
-        api.revoke("${credentials.serverUrl}/ocs/v2.php/core/apppassword", ocsApiRequest = "true", credentials = credentials).orThrow()
+        val url = "${credentials.serverUrl}/ocs/v2.php/core/apppassword"
+        api.revoke(url, ocsApiRequest = "true", credentials = credentials).orThrow()
     }
 }
 

@@ -1,0 +1,14 @@
+{
+  "folders": [
+    {
+      "id": 4,
+      "name": "Comics"
+    },
+    {
+      "id": 7,
+      "name": "News",
+      "opened": true,
+      "feeds": []
+    }
+  ]
+}

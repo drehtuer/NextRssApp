@@ -43,10 +43,10 @@ These tasks were still open when `add-mvp-reader` was archived (see its tasks.md
 
 ## 5. Nextcloud client (`:nextcloud`)
 
-- [ ] 5.1 Tests against MockWebServer, then implement `GET /folders` and its DTO, and `toItems()` keeping `unread`. Verify that deserialization tests cover folders and read items.
-- [ ] 5.2 Tests against MockWebServer, then implement the item requests for recent (`type=3&getRead=true&batchSize=200`) and starred (`type=2&getRead=true&batchSize=-1`) items. Verify that the tests assert the exact query parameters.
-- [ ] 5.3 Tests against MockWebServer, then implement `POST /items/{unread,star,unstar}/multiple` with `{"itemIds":[…]}`, using the same error mapping as `read`, and send `read/multiple` with `POST` too if the MVP still sends `PUT` (v1-3 routes these four only for `POST`). Verify that the tests assert `POST`, the path and the body for all four, and the 401 mapping.
-- [ ] 5.4 Update `doc/nextcloud.adoc` with the new requests. Verify that it renders without warnings.
+- [x] 5.1 Tests against MockWebServer, then implement `GET /folders` and its DTO, and `toItems()` keeping `unread`. Verify that deserialization tests cover folders and read items.
+- [x] 5.2 Tests against MockWebServer, then implement the item requests for recent (`type=3&getRead=true&batchSize=200`) and starred (`type=2&getRead=true&batchSize=-1`) items. Verify that the tests assert the exact query parameters.
+- [x] 5.3 Tests against MockWebServer, then implement `POST /items/{unread,star,unstar}/multiple` with `{"itemIds":[…]}`, using the same error mapping as `read`, and send `read/multiple` with `POST` too if the MVP still sends `PUT` (v1-3 routes these four only for `POST`). Verify that the tests assert `POST`, the path and the body for all four, and the 401 mapping.
+- [x] 5.4 Update `doc/nextcloud.adoc` with the new requests. Verify that it renders without warnings.
 
 ## 6. Persistence (`:data`)
 

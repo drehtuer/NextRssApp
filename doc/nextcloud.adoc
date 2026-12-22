@@ -84,12 +84,16 @@ All requests except the login initiation go through one function, `request()`, w
 | any other non-2xx status
 | `Server(status)`
 
-| JSON that cannot be read
+| JSON that cannot be read, including a `2xx` answer without its list (see below)
 | `Server(null)`
 
 | `IOException`: no network, DNS failure, timeout, refused connection, TLS failure (untrusted certificate), plain HTTP refused
 | `Connectivity`
 |===
+
+The list of each answer (`folders`, `feeds`, `items`) is required. News answers some requests it refuses with `200`
+and only `{"message": "…"}`; read as an empty list, such an answer would make the sync delete every local folder, feed
+or entry.
 
 A TLS failure is a connectivity error and is never retried over HTTP. In the app, `Connectivity` is shown as "The
 server could not be reached", `Authentication` leads to the reconnect prompt, and `Server` is shown as a server error
@@ -209,16 +213,55 @@ fetched afterwards already reflect them. If delivering them fails, the sync stop
 made on the device cannot be undone by the download. Any failure stops the sync and leaves the local entries and the
 remembered lists as they are. The recent window, 200 items, is `RECENT_ITEM_COUNT` in `:domain`.
 
-=== Deliver read-marks
+=== Deliver state changes
 
-`POST /items/read/multiple`, body `{"itemIds": [1, 2, 3]}`. v1-3 routes this request only for `POST`; `PUT` is the
-v1-2 form and matches no route under v1-3. Sent only if read-marks are queued; with an empty queue
-`ReadMarkPusher` succeeds without a request. On 2xx exactly the ops that were sent are removed from the queue. An op
-queued for the same item in the meantime stays. Marking an item read twice is harmless on the server, so a mark that
-was confirmed but not yet removed (process killed) is simply sent again.
+`StateChangePusher` in `:domain` groups the queued ops into up to four requests and sends them in this order, each only
+if ops of its kind are queued:
 
-The same delivery runs on its own after an entry is opened (work `"push-reads"`, see
-xref:android.adoc#background-work[Android adapter]).
+|===
+| Request | Ops it carries
+
+| `POST /items/read/multiple`
+| `(READ, true)`: read on the device
+
+| `POST /items/unread/multiple`
+| `(READ, false)`: marked unread on the device
+
+| `POST /items/star/multiple`
+| `(STARRED, true)`: starred on the device
+
+| `POST /items/unstar/multiple`
+| `(STARRED, false)`: unstarred on the device
+|===
+
+Each body is `{"itemIds": [1, 2, 3]}`, sent as `application/json`; a 2xx answer without a body is success. v1-3 routes
+these four requests only for `POST`; `PUT` is the v1-2 form (with a different body for star and unstar) and matches no
+route under v1-3. `NextcloudNewsService` sends nothing for an empty list of ids. Failures go through the
+<<error-mapping,error mapping>>, so `401` is `Authentication`.
+
+After each confirmed request the pusher removes exactly the ops that request carried; an op queued for the same item
+and kind in the meantime stays and goes out with the next delivery. The first failure stops the delivery, and the
+requests not yet sent stay queued. Each request sets a state rather than toggling it, so sending one again is harmless
+on the server: an op that was confirmed but not yet removed (process killed) is simply sent again.
+
+The app also runs this delivery on its own, without a download, after a change on the device while online; the work
+that does it is described in xref:android.adoc#background-work[Android adapter].
+
+=== Folders
+
+`GET /folders`. Fields used (`FolderDto`); all others are ignored:
+
+|===
+| JSON | Domain `Folder` | Notes
+
+| `id`
+| `id`
+| required
+
+| `name`
+| `name`
+| required
+|===
 
 === Feeds
 
@@ -248,10 +291,30 @@ xref:android.adoc#background-work[Android adapter]).
 | optional; `0` (older News versions) becomes `null`
 |===
 
-=== Unread items
+=== Items
 
-`GET /items?type=3&id=0&getRead=false&batchSize=-1`: all feeds (`type=3`, `id=0`), unread only, all at once. Fields
-used (`ItemDto`):
+Three requests to `GET /items` download the entries. All three ask for no particular feed or folder (`id=0`):
+
+|===
+| Request | Query | What the server returns
+
+| Unread (`unreadItems()`)
+| `type=3&id=0&getRead=false&batchSize=-1`
+| every unread item of all feeds (`type=3`), all at once (`batchSize=-1`)
+
+| Recent (`recentItems(limit)`)
+| `type=3&id=0&getRead=true&batchSize=200`
+| the `limit` newest items of all feeds, read or not; the server sorts by id, newest first. `SyncEngine` passes
+`RECENT_ITEM_COUNT` (200); a limit below 1 is a programming error and sends nothing.
+
+| Starred (`starredItems()`)
+| `type=2&id=0&getRead=true&batchSize=-1`
+| every starred item (`type=2`), read or not, all at once. `getRead` must be `true` here: News answers `getRead=false`
+on the starred type with `200` and only a message.
+|===
+
+The three answers overlap; `reconcile()` merges them by id (see <<reconciliation,Reconciliation>>). Every item of an
+answer is mapped with `toItems()`, read or not. Fields used (`ItemDto`):
 
 |===
 | JSON | Domain `Item` | Notes
@@ -273,12 +336,12 @@ used (`ItemDto`):
 | optional
 
 | `unread`
-| —
-| an item with `unread: false` is left out
+| `unread`
+| the server's read state; `true` if missing
 
 | `starred`
 | `starred`
-| stored, not used yet
+| the server's starred state; `false` if missing
 |===
 
 === Reconciliation
@@ -298,9 +361,7 @@ are deleted, except items with a queued state change.
 
 == Known limitations
 
-* *An answer without its list is read as an empty list.* `feeds` and `items` default to an empty list. A `2xx`
-answer that is valid JSON but lacks the key (for example `{"message": "…"}`) therefore counts as "no feeds", and
-the sync deletes all local entries. It should fail as `Server(null)` instead (to be fixed with tasks.md 5.1).
 * The test fixtures in `nextcloud/src/test/resources/api/` are written from the API documentation, not captured from
-the user's instance (tasks.md 5.1).
-* Every sync downloads all unread items. Incremental sync (`/items/updated`) is planned with scheduled sync.
+the user's instance (tasks.md 0.2).
+* Every sync downloads all unread items, the 200 newest and all starred ones. Incremental sync (`/items/updated`) is
+planned with scheduled sync.

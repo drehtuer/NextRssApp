@@ -1,6 +1,7 @@
 package de.drehtuer.nextrss.nextcloud
 
 import de.drehtuer.nextrss.domain.entry.Feed
+import de.drehtuer.nextrss.domain.entry.Folder
 import de.drehtuer.nextrss.domain.entry.Item
 import de.drehtuer.nextrss.domain.login.LoginFlowStart
 import kotlinx.serialization.Serializable
@@ -13,9 +14,18 @@ val NextcloudJson: Json = Json {
 }
 
 // News API v1-3: https://nextcloud.github.io/news/api/api-v1-3/
+//
+// The list of each answer is required. News answers some requests it refuses with 200 and only {"message": "…"};
+// read as an empty list, that answer would make the sync delete every local folder, feed or item.
 
 @Serializable
-data class FeedsResponse(val feeds: List<FeedDto> = emptyList())
+data class FoldersResponse(val folders: List<FolderDto>)
+
+@Serializable
+data class FolderDto(val id: Long, val name: String)
+
+@Serializable
+data class FeedsResponse(val feeds: List<FeedDto>)
 
 @Serializable
 data class FeedDto(
@@ -27,7 +37,7 @@ data class FeedDto(
 )
 
 @Serializable
-data class ItemsResponse(val items: List<ItemDto> = emptyList())
+data class ItemsResponse(val items: List<ItemDto>)
 
 @Serializable
 data class ItemDto(
@@ -60,12 +70,14 @@ data class LoginGrantedResponse(val server: String, val loginName: String, val a
     override fun toString(): String = "LoginGrantedResponse(server=$server, loginName=$loginName, appPassword=***)"
 }
 
+fun FoldersResponse.toFolders(): List<Folder> = folders.map { Folder(it.id, it.name) }
+
 /** Folder 0 is how older News versions report "no folder". */
 fun FeedsResponse.toFeeds(): List<Feed> =
     feeds.map { Feed(it.id, it.title, it.url, it.faviconLink, it.folderId?.takeIf { id -> id != 0L }) }
 
-/** The unread items; a read item in the answer is left out. */
-fun ItemsResponse.toUnreadItems(): List<Item> = items.filter { it.unread }.map {
+/** Every item of the answer, with the server's read and starred state. */
+fun ItemsResponse.toItems(): List<Item> = items.map {
     Item(
         id = it.id,
         feedId = it.feedId,
@@ -76,8 +88,10 @@ fun ItemsResponse.toUnreadItems(): List<Item> = items.filter { it.unread }.map {
         body = it.body,
         enclosureMime = it.enclosureMime,
         enclosureLink = it.enclosureLink,
+        unread = it.unread,
         starred = it.starred,
     )
 }
 
-fun LoginFlowResponse.toStart(): LoginFlowStart = LoginFlowStart(loginUrl = login, pollEndpoint = poll.endpoint, pollToken = poll.token)
+fun LoginFlowResponse.toStart(): LoginFlowStart =
+    LoginFlowStart(loginUrl = login, pollEndpoint = poll.endpoint, pollToken = poll.token)
