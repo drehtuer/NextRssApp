@@ -4,6 +4,9 @@ import de.drehtuer.nextrss.domain.entry.EntryStore
 import de.drehtuer.nextrss.domain.entry.PendingOpStore
 import de.drehtuer.nextrss.domain.service.ServiceError
 import de.drehtuer.nextrss.domain.service.ServiceResult
+import de.drehtuer.nextrss.domain.settings.SettingsStore
+import de.drehtuer.nextrss.domain.settings.resolveLists
+import kotlinx.coroutines.flow.first
 
 sealed interface SyncResult {
     data object Success : SyncResult
@@ -12,15 +15,17 @@ sealed interface SyncResult {
 }
 
 /**
- * One sync (design.md §7): deliver the queued read-marks, then fetch feeds and unread items and apply the
- * [reconcile]d plan. Any failure stops the sync and leaves the local entries as they were; if delivering the
- * read-marks fails, nothing is fetched, so locally read entries cannot come back as unread.
+ * One sync: deliver the queued state changes, then download folders, feeds, and the unread, recent and starred items,
+ * apply the [reconcile]d plan, and finally [resolveLists] so no stored list points at a folder or feed that is gone.
+ * Any failure stops the sync and leaves the local entries and settings as they were; if delivering the changes fails,
+ * nothing is downloaded, so changes made on the device cannot be undone by the download.
  */
 class SyncEngine(
-    private val delivery: ReadMarkDelivery,
+    private val delivery: StateChangeDelivery,
     private val news: NewsService,
     private val entries: EntryStore,
     private val pending: PendingOpStore,
+    private val settings: SettingsStore,
     private val onAuthenticationFailure: () -> Unit,
 ) {
     suspend fun sync(): SyncResult {
@@ -31,10 +36,21 @@ class SyncEngine(
 
     private suspend fun run(): SyncResult {
         delivery.deliver().onFailure { return it }
-        val feeds = news.feeds().valueOr { return it }
-        val items = news.unreadItems().valueOr { return it }
-        val plan = reconcile(feeds, items, entries.feedIds(), entries.itemIds(), pending.pendingItemIds())
-        entries.apply(plan)
+        val server = ServerSnapshot(
+            folders = news.folders().valueOr { return it },
+            feeds = news.feeds().valueOr { return it },
+            unreadItems = news.unreadItems().valueOr { return it },
+            recentItems = news.recentItems(RECENT_ITEM_COUNT).valueOr { return it },
+            starredItems = news.starredItems().valueOr { return it },
+        )
+        val local = LocalSnapshot(
+            folderIds = entries.folders().first().mapTo(mutableSetOf()) { it.id },
+            feedIds = entries.feeds().first().mapTo(mutableSetOf()) { it.id },
+            itemIds = entries.itemIds(),
+            pendingOps = pending.all(),
+        )
+        entries.apply(reconcile(server, local))
+        settings.update { resolveLists(it, server.folders, server.feeds) }
         return SyncResult.Success
     }
 

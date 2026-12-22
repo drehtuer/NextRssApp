@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
     `java-test-fixtures`
     jacoco
 }
@@ -10,6 +11,9 @@ kotlin {
 
 dependencies {
     api(libs.kotlinx.coroutines.core)
+    // EntryList and ReaderSettings are @Serializable: the navigation routes, the widget configuration and the settings
+    // file carry them as JSON.
+    api(libs.kotlinx.serialization.json)
     implementation(libs.jsoup)
 
     testImplementation(platform(libs.junit5.bom))

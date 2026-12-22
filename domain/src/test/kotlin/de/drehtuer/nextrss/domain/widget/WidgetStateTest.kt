@@ -12,7 +12,9 @@ import org.junit.jupiter.api.Test
 class WidgetStateTest {
     private val credentials = Credentials(Fixtures.SERVER_URL, Fixtures.LOGIN_NAME, Fixtures.APP_PASSWORD)
     private val loggedIn = AccountState.LoggedIn(credentials)
-    private val entries = (10L downTo 1L).map { EntrySummary(it, "Item $it", "Feed", it) }
+    private val entries = (10L downTo 1L).map {
+        EntrySummary(it, "Item $it", "Feed", it, unread = true, starred = false)
+    }
 
     @Test
     fun `before the account is read the widget waits`() {
@@ -21,12 +23,18 @@ class WidgetStateTest {
 
     @Test
     fun `without an account the widget shows the logged-out state (home-widget Not logged in)`() {
-        assertEquals(WidgetState.LoggedOut, widgetState(AccountState.LoggedOut, entries, SyncStatus.Failed(ServiceError.Connectivity)))
+        assertEquals(
+            WidgetState.LoggedOut,
+            widgetState(AccountState.LoggedOut, entries, SyncStatus.Failed(ServiceError.Connectivity)),
+        )
     }
 
     @Test
     fun `the widget shows the same entries in the same order as the app (home-widget Widget matches the app)`() {
-        assertEquals(WidgetState.Entries(entries, refreshing = false, failed = false), widgetState(loggedIn, entries, SyncStatus.Idle))
+        assertEquals(
+            WidgetState.Entries(entries, refreshing = false, failed = false),
+            widgetState(loggedIn, entries, SyncStatus.Idle),
+        )
     }
 
     @Test
@@ -42,7 +50,10 @@ class WidgetStateTest {
 
     @Test
     fun `a running sync shows progress (home-widget Refresh from widget)`() {
-        assertEquals(WidgetState.Entries(entries, refreshing = true, failed = false), widgetState(loggedIn, entries, SyncStatus.Running))
+        assertEquals(
+            WidgetState.Entries(entries, refreshing = true, failed = false),
+            widgetState(loggedIn, entries, SyncStatus.Running),
+        )
     }
 
     @Test
@@ -63,6 +74,9 @@ class WidgetStateTest {
 
     @Test
     fun `no entries is the empty state with the refresh button (home-widget Nothing unread)`() {
-        assertEquals(WidgetState.Entries(emptyList(), refreshing = false, failed = false), widgetState(loggedIn, emptyList(), SyncStatus.Idle))
+        assertEquals(
+            WidgetState.Entries(emptyList(), refreshing = false, failed = false),
+            widgetState(loggedIn, emptyList(), SyncStatus.Idle),
+        )
     }
 }

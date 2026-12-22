@@ -2,9 +2,9 @@ package de.drehtuer.nextrss.domain.sync
 
 import de.drehtuer.nextrss.domain.service.ServiceResult
 
-/** A scripted [ReadMarkDelivery]: [pending] read-marks, delivered with [result]. */
-class FakeReadMarkDelivery(var pending: Int = 0, var result: ServiceResult<Unit> = ServiceResult.Success(Unit)) :
-    ReadMarkDelivery {
+/** A scripted [StateChangeDelivery]: [pending] changes, delivered with [result]. */
+class FakeStateChangeDelivery(var pending: Int = 0, var result: ServiceResult<Unit> = ServiceResult.Success(Unit)) :
+    StateChangeDelivery {
     var deliveries = 0
         private set
 

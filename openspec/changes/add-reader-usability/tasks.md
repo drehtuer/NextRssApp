@@ -19,20 +19,20 @@ These tasks were still open when `add-mvp-reader` was archived (see its tasks.md
 
 ## 2. Domain: lists and filters (`:domain`)
 
-- [ ] 2.1 Tests, then implement `EntryList` (state × source), `matches(item, feed)`, `resolve(folders, feeds)` and `title(folders, feeds)` (design §1). Verify that tests cover every entry-filters scenario, including a source that disappeared.
-- [ ] 2.2 Tests, then implement `sourceTree(folders, feeds, unreadCounts)`: All, then folders with their feeds, then feeds without a folder or with an unknown folder; folder sums and the total. Verify the tests for "Unread counts per source" and the drawer order.
-- [ ] 2.3 Add `Folder`, `Item.unread` and `EntrySummary.unread`/`starred`, and replace `EntryStore.unreadEntries()` with `entries(list)`, `entryIds(list)`, `folders()` and `unreadCounts()`. Extend the in-memory fake in `testFixtures` and add the shared entry-filters contract test, written once to run against any `EntryStore`. Verify that the contract test passes against the fake.
-- [ ] 2.4 Tests, then implement `entryListState()` with the list title and the empty-state kind (unread, read or starred). Verify the tests for each empty state and the title.
+- [x] 2.1 Tests, then implement `EntryList` (state × source), `matches(item, feed)`, `resolve(folders, feeds)` and `title(folders, feeds)` (design §1). Verify that tests cover every entry-filters scenario, including a source that disappeared.
+- [x] 2.2 Tests, then implement `sourceTree(folders, feeds, unreadCounts)`: All, then folders with their feeds, then feeds without a folder or with an unknown folder; folder sums and the total. Verify the tests for "Unread counts per source" and the drawer order.
+- [x] 2.3 Add `Folder`, `Item.unread` and `EntrySummary.unread`/`starred`, and replace `EntryStore.unreadEntries()` with `entries(list)`, `entryIds(list)`, `folders()` and `unreadCounts()`. Extend the in-memory fake in `testFixtures` and add the shared entry-filters contract test, written once to run against any `EntryStore`. Verify that the contract test passes against the fake.
+- [x] 2.4 Tests, then implement `entryListState()` with the list title and the empty-state kind (unread, read or starred). Verify the tests for each empty state and the title.
 
 ## 3. Domain: state changes and sync (`:domain`)
 
-- [ ] 3.1 Tests, then implement `PendingOp(itemId, kind, value, createdAt)`, plus `EntryStore.setRead` and `setStarred`, which keep the latest value per (item, kind), in the fake. Verify the "State change queue" scenarios, including read-then-unread and read-and-starred.
-- [ ] 3.2 Tests, then implement the `MarkRead`, `MarkUnread` and `SetStarred` use cases with their `onChanged` hook. Verify that each returns false for an unknown item, and that `onChanged` runs only after a change.
-- [ ] 3.3 Tests, then implement `StateChangePusher` (replacing `ReadMarkPusher`): up to four requests in the order read, unread, star, unstar; after each confirmed request, remove exactly the ops it sent; stop at the first failure. Verify the tests for partial failure and for "Change made while a delivery is under way".
-- [ ] 3.4 Tests, then extend `reconcile()`: folders, and the union of unread, recent and starred items merged by id. Pending values override the server's for their kind. Items with a pending op are never deleted, and items outside the window are deleted. Verify a test for each "Entry sync" and "Feed and folder sync" scenario.
-- [ ] 3.5 Tests, then extend `NewsService` (`folders`, `recentItems(limit)`, `starredItems`, `markUnread`, `star`, `unstar`) in the scripted fake, and the `SyncEngine` order: push, folders, feeds, unread, recent, starred, apply. Verify the tests that a failed push fetches nothing and that a failed download leaves the store unchanged.
-- [ ] 3.6 Tests, then implement `ReaderSettings`, `SettingsStore` (with a fake) and `resolveLists()`, called by `SyncEngine` after apply. Verify the tests that a vanished folder or feed in `appList` or in a widget's list becomes `All` with the same state, and the test for the reset on logout (design §5).
-- [ ] 3.7 Update `doc/architecture.adoc` (modules, sync data flow, the state change queue) and `doc/nextcloud.adoc` (sync order, reconciliation). Verify that both render without warnings.
+- [x] 3.1 Tests, then implement `PendingOp(itemId, kind, value, createdAt)`, plus `EntryStore.setRead` and `setStarred`, which keep the latest value per (item, kind), in the fake. Verify the "State change queue" scenarios, including read-then-unread and read-and-starred.
+- [x] 3.2 Tests, then implement the `MarkRead`, `MarkUnread` and `SetStarred` use cases with their `onChanged` hook. Verify that each returns false for an unknown item, and that `onChanged` runs only after a change.
+- [x] 3.3 Tests, then implement `StateChangePusher` (replacing `ReadMarkPusher`): up to four requests in the order read, unread, star, unstar; after each confirmed request, remove exactly the ops it sent; stop at the first failure. Verify the tests for partial failure and for "Change made while a delivery is under way".
+- [x] 3.4 Tests, then extend `reconcile()`: folders, and the union of unread, recent and starred items merged by id. Pending values override the server's for their kind. Items with a pending op are never deleted, and items outside the window are deleted. Verify a test for each "Entry sync" and "Feed and folder sync" scenario.
+- [x] 3.5 Tests, then extend `NewsService` (`folders`, `recentItems(limit)`, `starredItems`, `markUnread`, `star`, `unstar`) in the scripted fake, and the `SyncEngine` order: push, folders, feeds, unread, recent, starred, apply. Verify the tests that a failed push fetches nothing and that a failed download leaves the store unchanged.
+- [x] 3.6 Tests, then implement `ReaderSettings`, `SettingsStore` (with a fake) and `resolveLists()`, called by `SyncEngine` after apply. Verify the tests that a vanished folder or feed in `appList` or in a widget's list becomes `All` with the same state, and the test for the reset on logout (design §5).
+- [x] 3.7 Update `doc/architecture.adoc` (modules, sync data flow, the state change queue) and `doc/nextcloud.adoc` (sync order, reconciliation). Verify that both render without warnings.
 
 ## 4. Domain: entry pager and immersive mode (`:domain`)
 

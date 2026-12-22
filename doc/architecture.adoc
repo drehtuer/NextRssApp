@@ -3,8 +3,9 @@ ifndef::env-github[]
 include::.attributes-page.adoc[]
 endif::[]
 
-NextRss shows the unread entries of a https://github.com/nextcloud/news[Nextcloud News] account in an app and a
-home-screen widget, and sends read-marks back to the server. This document describes how the app is built, the state
+NextRss shows the entries of a https://github.com/nextcloud/news[Nextcloud News] account in an app and in home-screen
+widgets, filtered by state (unread, read, starred) and source (all feeds, a folder, a feed), and sends read, unread and
+starred changes back to the server. This document describes how the app is built, the state
 machines that drive it and the transitions between its screens. The adapters have their own documents:
 
 * xref:nextcloud.adoc[Nextcloud adapter]: login and sync over HTTPS.
@@ -33,8 +34,8 @@ the code disagree, the code is right and this document has to be fixed.
 
 | `:domain`
 | Kotlin/JVM
-| Login state machine, account state, sync engine and reconciliation, mark-read, open-entry and logout use cases, HTML → content blocks, entry list and widget state, interfaces (`EntryStore`, `PendingOpStore`, `CredentialStore`, `SecretCipher`, `NewsService`, `LoginFlowService`, `ReadMarkDelivery`, `LocalData`)
-| Jsoup, kotlinx.coroutines
+| Login state machine, account state, the list model (`EntryList`, `sourceTree()`), sync engine, reconciliation and state change delivery (`StateChangePusher`), use cases (`MarkRead`, `MarkUnread`, `SetStarred`, open-entry, logout), reader settings and `resolveLists()`, HTML → content blocks, entry list and widget state, interfaces (`EntryStore`, `PendingOpStore`, `CredentialStore`, `SecretCipher`, `NewsService`, `LoginFlowService`, `StateChangeDelivery`, `SettingsStore`, `LocalData`)
+| Jsoup, kotlinx.coroutines, kotlinx.serialization
 
 | `:nextcloud`
 | Kotlin/JVM
@@ -58,6 +59,105 @@ Rules (see also xref:../.claude/CLAUDE.adoc[`.claude/CLAUDE.adoc`]):
 * Every decision is made in `:domain`. ViewModels, workers, DAOs, the widget and the Keystore cipher only translate
 between Android APIs and `:domain`.
 * Objects are wired by hand in `AppContainer`; there is no DI framework.
+
+== Lists and filters
+
+Every list of entries, the in-app list, the entry pager and each widget, is an `EntryList` in `:domain`: a state filter
+combined with a source. Two lists show the same entries exactly when they are equal.
+
+|===
+| State filter | Entries | | Source | Entries
+
+| `UNREAD` (default)
+| `item.unread`
+|
+| `All` (default)
+| every feed
+
+| `READ`
+| not `item.unread`; only the read entries kept on the device (see <<sync-window,sync window>>)
+|
+| `Folder(folderId)`
+| the feeds whose `folderId` is `folderId`
+
+| `STARRED`
+| `item.starred`, read or unread
+|
+| `Feed(feedId)`
+| that feed only
+|===
+
+* `EntryList.matches(item, feed)` is the rule. `EntryStore.entries(list)` returns the matching entries in
+`ENTRY_ORDER` (newest `pubDate` first, then highest id). The Room query has the same semantics; the shared contract test
+`EntryStoreContract` in ``:domain``'s `testFixtures` runs the same cases against the in-memory fake and Room, so the SQL
+and `matches()` cannot drift apart.
+* `EntryList.resolve(folders, feeds)` replaces a folder or feed that no longer exists by `All` with the same state
+filter. `SyncEngine` runs `resolveLists()` over the remembered lists after every sync (see <<data-flows,data flows>>),
+so a source that reappears later does not bring a stale choice back.
+* `EntryList.title(folders, feeds)` is `ListTitle.AllFeeds` (translated by the UI), or `ListTitle.Named` with the
+folder name or feed title. An unknown source is named like the list it resolves to.
+* `EntryList` is `@Serializable`; navigation routes, the widget configuration and the settings file carry it as JSON,
+for example `{"state":"STARRED","source":{"type":"feed","feedId":3}}`.
+* The empty state of a list names what is missing: `EmptyKind.NOTHING_UNREAD`, `NOTHING_READ` or `NOTHING_STARRED`,
+from the list's state filter.
+
+*The drawer* is `sourceTree(folders, feeds, unreadCounts)`. `EntryStore.unreadCounts()` gives the raw number of unread
+items per feed; the grouping is a decision and therefore in `:domain`, not in SQL:
+
+[source,text]
+----
+  All feeds                     total of all feeds' counts
+  <folder>                      sum of its feeds; folders by name, ignoring case, then by id
+      <feed of the folder>      feeds by title, ignoring case, then by id
+  <feed without a folder>       also feeds whose folderId names no stored folder
+----
+
+`SourceTree.rows` flattens this into the drawer's rows (`source`, `title`, `unreadCount`, indentation `level` 0 or 1).
+Without folders and feeds, for example while logged out, the only row is All feeds.
+
+*Remembered choices* are `ReaderSettings` behind the `SettingsStore` interface: `appList` (the list the app shows),
+`immersive` (the reading mode) and `widgetLists` (the list of each widget by `appWidgetId`). The defaults, all unread,
+immersive off and no widget lists, are the MVP's behaviour. A widget without an entry shows all unread
+(`widgetList(id)`). Logout applies `ReaderSettings.loggedOut()`: the app list becomes the default and every widget's
+source `All`, keeping each state filter, because the next account has other ids; the reading mode stays.
+
+== State change queue
+
+Reading, marking unread, starring and unstarring take effect on the device at once and wait in the persistent queue
+until Nextcloud confirms them. The use cases `MarkRead`, `MarkUnread` and `SetStarred` call `EntryStore.setRead` or
+`EntryStore.setStarred`, which update the item's flag and upsert its `PendingOp` in one transaction, and then run their
+`onChanged` hook (prompt delivery and widget update). Setting the value an item already has, or an item that is not
+stored, changes nothing, queues nothing and does not run `onChanged`.
+
+A `PendingOp` is `(itemId, kind, value, createdAt)` with `kind` `READ` or `STARRED`; `value` true means read or
+starred. The queue keeps one op per `(itemId, kind)`, the latest:
+
+|===
+| Done on the device before delivery | Queue | Sent
+
+| read
+| `(READ, true)`
+| `read`
+
+| read, then marked unread
+| `(READ, false)`, the later op replaces the earlier one
+| `unread`
+
+| read, then starred
+| `(READ, true)` and `(STARRED, true)`
+| `read`, then `star`
+
+| marked unread while `(READ, true)` is being sent
+| the newer `(READ, false)` replaces it
+| `read` (in flight), then `unread` on the next delivery
+|===
+
+There is no cancellation of opposite ops: a cancelled op that is already in flight would be applied by the server while
+the user's later change was lost. `StateChangePusher` groups the ops into up to four requests, sent in the order
+`read`, `unread`, `star`, `unstar` (`StateChange`, mapped from an op by `PendingOp.change`). After each confirmed
+request it removes exactly the ops it sent, equal in all four fields, so an op that replaced one of them meanwhile
+stays queued. The first failure stops the delivery; ops confirmed before it are not sent again. Repeated deliveries
+are harmless, because the server's state changes are idempotent.
 
 == State machines
 
@@ -613,12 +713,12 @@ Edge cases found while checking, with their current behaviour:
 | The exception is not caught; the app crashes instead of staying blank.
 | Defined (crash), not handled.
 
-| Logout while the account is `NeedsReconnect` and read-marks are queued
+| Logout while the account is `NeedsReconnect` and changes are queued
 | Delivering them fails with `401`, so the offline dialog appears and says the server cannot be reached, although it rejected the login.
 | Defined, wrong wording.
 
 | Reconnect with a different Nextcloud account
-| Read-marks queued for the old account are sent to the new one by item id; the next sync replaces the old account's feeds and entries.
+| Changes queued for the old account are sent to the new one by item id; the next sync replaces the old account's feeds and entries.
 | Defined, but can mark wrong items read on the new account.
 
 | Widget entry row tapped while logged out
@@ -635,14 +735,26 @@ login):
 ----
 SyncWorker -> AppContainer.sync()          waits until the account is loaded
   -> SyncEngine.sync()
-       1. deliver queued read-marks        failure: stop, keep everything
-       2. GET feeds                        failure: stop
-       3. GET unread items                 failure: stop
-       4. reconcile(...) -> SyncPlan       pure function in :domain
-       5. EntryStore.apply(plan)           one Room transaction
+       1. deliver queued state changes     StateChangePusher; failure: stop, download nothing
+       2. GET folders                      failure: stop, keep everything
+       3. GET feeds                        failure: stop, keep everything
+       4. GET unread items                 failure: stop, keep everything
+       5. GET the 200 newest items         RECENT_ITEM_COUNT; failure: stop, keep everything
+       6. GET starred items                failure: stop, keep everything
+       7. reconcile(server, local)         pure function in :domain -> SyncPlan
+       8. EntryStore.apply(plan)           one Room transaction
+       9. SettingsStore.update(resolveLists)   lists whose folder or feed is gone show all feeds
   -> Success, or Failure(error) in the work's output data
   401 at any step -> Account.authenticationFailed()
 ----
+
+[[sync-window]]*What a sync keeps* (`reconcile()`, feed-sync "Entry sync"): the local folders and feeds become the
+server's, feeds deleted with their items. The local items become the union of the unread items, the 200 newest items
+read or not (the server's order, newest id first) and all starred items, merged by id. A queued op overrides the
+server's value of its kind, so a change the server has not confirmed yet is not undone, while the item's title and
+body are still updated. Items with a queued op are never deleted, even outside the window; they leave with the first
+sync after delivery. The Read list is therefore "recently read": the read entries among the 200 newest, plus any
+starred read entries.
 
 *Opening an entry:*
 
@@ -651,12 +763,12 @@ SyncWorker -> AppContainer.sync()          waits until the account is loaded
 EntryViewModel -> OpenEntry(itemId)
   -> EntryStore.entry(itemId)              null: Missing
   -> EntryContent.blocks(body, url, enclosure)
-  -> MarkRead(itemId)                      one transaction: delete the item, queue a READ op
-       -> SyncController.requestReadMarkPush()   unique work "push-reads", needs a network
+  -> MarkRead(itemId)                      EntryStore.setRead: one transaction, unread = false, queue (READ, true)
+       -> onChanged                        prompt delivery of the queued changes, widget update
 ----
 
-*What the widget and the list show:* `AppContainer.entryListState` and `AppContainer.widgetState` combine the account
-state, the unread entries (a Room `Flow`) and the sync status. Both screens observe the same flows; the widget is
+*What the widget and the list show:* `entryListState()` and `widgetState()` in `:domain` combine the account state, the
+entries of the shown list (`EntryStore.entries(list)`, a Room `Flow`), its title and the sync status. Both screens observe the same flows; the widget is
 redrawn whenever its state changes.
 
 The protocol details are in xref:nextcloud.adoc[Nextcloud adapter], the Android side in

@@ -179,27 +179,35 @@ local-only logout.
 
 == Sync
 
-A sync is run by `SyncEngine` in `:domain` and uses three News API requests, all at
-`+{server}/index.php/apps/news/api/v1-3+` with the account's credentials. If no account is loaded, every call fails with
-`Authentication` without sending a request.
+A sync is run by `SyncEngine` in `:domain`. All requests go to `+{server}/index.php/apps/news/api/v1-3+` with the
+account's credentials. If no account is loaded, every call fails with `Authentication` without sending a request.
 
 [source,mermaid]
 ----
 sequenceDiagram
     participant Engine as SyncEngine
     participant News as News API
-    Engine->>News: POST /items/read/multiple (queued read-marks)
-    News-->>Engine: 2xx
+    opt for each kind with queued changes, in this order
+        Engine->>News: POST /items/{read,unread,star,unstar}/multiple
+        News-->>Engine: 2xx
+    end
+    Engine->>News: GET /folders
+    News-->>Engine: folders
     Engine->>News: GET /feeds
     News-->>Engine: feeds
     Engine->>News: GET /items?type=3&id=0&getRead=false&batchSize=-1
     News-->>Engine: unread items
-    Note over Engine: reconcile, then one database transaction
+    Engine->>News: GET /items?type=3&id=0&getRead=true&batchSize=200
+    News-->>Engine: the 200 newest items, read or not
+    Engine->>News: GET /items?type=2&id=0&getRead=true&batchSize=-1
+    News-->>Engine: starred items
+    Note over Engine: reconcile, one database transaction, then resolve the remembered lists
 ----
 
-Read-marks are delivered first so that the item list fetched afterwards already reflects them. If delivering them
-fails, the sync stops before fetching anything, so entries read on the device cannot come back as unread. Any failure
-stops the sync and leaves the local entries as they are.
+The queued state changes (read, unread, star, unstar) are delivered first, by `StateChangePusher`, so that the items
+fetched afterwards already reflect them. If delivering them fails, the sync stops before fetching anything, so changes
+made on the device cannot be undone by the download. Any failure stops the sync and leaves the local entries and the
+remembered lists as they are. The recent window, 200 items, is `RECENT_ITEM_COUNT` in `:domain`.
 
 === Deliver read-marks
 
@@ -277,10 +285,14 @@ used (`ItemDto`):
 
 `reconcile()` in `:domain` turns the answers into a `SyncPlan` without touching the database:
 
+* every folder the server returned is upserted; local folders it did not return are deleted. Their feeds are not
+deleted with them: Nextcloud removes the feeds of a deleted folder itself, so they are missing from `/feeds` too;
 * every feed the server returned is upserted; local feeds it did not return are deleted, together with their items;
-* every unread item of a returned feed is upserted, except items read on the device whose read-mark is still queued;
-* local items the server did not return (read elsewhere, or purged) are deleted, again except items with a queued
-read-mark.
+* the unread, recent and starred items are merged by id (the three answers overlap and agree) and every one of a
+returned feed is upserted, with its read and starred state. A state change still queued on the device overrides the
+server's value of its kind, so a starred-but-undelivered entry stays starred, while its title and body are updated;
+* local items that are in none of the three answers (read and no longer among the 200 newest, unstarred, or purged)
+are deleted, except items with a queued state change.
 
 `RoomLocalStore.apply(plan)` applies the plan in one transaction (see xref:database.adoc#transactions[Database]).
 
