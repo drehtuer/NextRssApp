@@ -7,7 +7,14 @@ import java.time.Instant
 
 /** Where the login is (nextcloud-auth "Browser-based login", "Wait for return to the app"). */
 sealed interface LoginState {
-    data class EnteringUrl(val input: String = "", val error: LoginError? = null) : LoginState
+    /** [input] is the text of the address field, which shows a fixed `https://` before it ([ServerUrl.fieldText]). */
+    data class EnteringUrl(val input: String = "", val error: LoginError? = null) : LoginState {
+        companion object {
+            /** The URL step with [serverUrl], a URL the app already knows, in the address field. */
+            fun forServer(serverUrl: String, error: LoginError? = null) =
+                EnteringUrl(ServerUrl.fieldText(serverUrl), error)
+        }
+    }
 
     data class Initiating(val serverUrl: String) : LoginState
 
@@ -85,7 +92,7 @@ class LoginStateMachine(private val now: () -> Instant) {
     } ?: LoginTransition(state)
 
     private fun enteringUrl(state: LoginState.EnteringUrl, event: LoginEvent) = when (event) {
-        is LoginEvent.UrlChanged -> LoginTransition(LoginState.EnteringUrl(event.text))
+        is LoginEvent.UrlChanged -> LoginTransition(LoginState.EnteringUrl(ServerUrl.fieldText(event.text)))
         LoginEvent.Submit -> when (val url = ServerUrl.parse(state.input)) {
             is ServerUrl.Valid -> LoginTransition(LoginState.Initiating(url.url), listOf(LoginEffect.Initiate(url.url)))
             is ServerUrl.Invalid -> LoginTransition(state.copy(error = LoginError.Url(url.problem)))
@@ -103,7 +110,7 @@ class LoginStateMachine(private val now: () -> Instant) {
                 InitiateFailure.NotNextcloud -> LoginError.NotNextcloud
                 is InitiateFailure.Unreachable -> LoginError.Unreachable(failure.error)
             }
-            LoginTransition(LoginState.EnteringUrl(state.serverUrl, error))
+            LoginTransition(LoginState.EnteringUrl.forServer(state.serverUrl, error))
         }
         else -> null
     }
@@ -118,30 +125,37 @@ class LoginStateMachine(private val now: () -> Instant) {
         LoginEvent.ReopenBrowser -> unlessExpired(state.serverUrl, state.startedAt) {
             LoginTransition(state, listOf(LoginEffect.OpenBrowser(state.start.loginUrl)))
         }
-        LoginEvent.StartOver -> LoginTransition(LoginState.EnteringUrl(state.serverUrl))
+        LoginEvent.StartOver -> LoginTransition(LoginState.EnteringUrl.forServer(state.serverUrl))
         else -> null
     }
 
-    private fun polling(state: LoginState.Polling, event: LoginEvent) =
-        if (event is LoginEvent.PollFinished) {
-            when (val result = event.result) {
-                is PollResult.Granted -> LoginTransition(
-                    LoginState.LoggedIn(result.credentials),
-                    listOf(LoginEffect.StoreCredentials(result.credentials)),
-                )
-                PollResult.NotYet -> unlessExpired(state.serverUrl, state.startedAt) {
-                    LoginTransition(LoginState.WaitingForBrowser(state.serverUrl, state.start, state.startedAt, notFinished = true))
-                }
-                is PollResult.Failed -> LoginTransition(
-                    LoginState.WaitingForBrowser(state.serverUrl, state.start, state.startedAt, notFinished = true, error = result.error),
+    private fun polling(state: LoginState.Polling, event: LoginEvent) = if (event is LoginEvent.PollFinished) {
+        when (val result = event.result) {
+            is PollResult.Granted -> LoginTransition(
+                LoginState.LoggedIn(result.credentials),
+                listOf(LoginEffect.StoreCredentials(result.credentials)),
+            )
+            PollResult.NotYet -> unlessExpired(state.serverUrl, state.startedAt) {
+                LoginTransition(
+                    LoginState.WaitingForBrowser(state.serverUrl, state.start, state.startedAt, notFinished = true),
                 )
             }
-        } else {
-            null
+            is PollResult.Failed -> LoginTransition(
+                LoginState.WaitingForBrowser(
+                    state.serverUrl,
+                    state.start,
+                    state.startedAt,
+                    notFinished = true,
+                    error = result.error,
+                ),
+            )
         }
+    } else {
+        null
+    }
 
     private fun expired(state: LoginState.Expired, event: LoginEvent) =
-        if (event == LoginEvent.StartOver) LoginTransition(LoginState.EnteringUrl(state.serverUrl)) else null
+        if (event == LoginEvent.StartOver) LoginTransition(LoginState.EnteringUrl.forServer(state.serverUrl)) else null
 
     private inline fun unlessExpired(serverUrl: String, startedAt: Instant, transition: () -> LoginTransition) =
         if (now() >= startedAt.plus(FLOW_LIFETIME)) LoginTransition(LoginState.Expired(serverUrl)) else transition()
@@ -157,7 +171,7 @@ class LoginStateMachine(private val now: () -> Instant) {
  * falls back to the step before it.
  */
 fun LoginState.restored(): LoginState = when (this) {
-    is LoginState.Initiating -> LoginState.EnteringUrl(serverUrl)
+    is LoginState.Initiating -> LoginState.EnteringUrl.forServer(serverUrl)
     is LoginState.Polling -> LoginState.WaitingForBrowser(serverUrl, start, startedAt)
     else -> this
 }

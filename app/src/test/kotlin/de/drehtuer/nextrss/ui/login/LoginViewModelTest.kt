@@ -42,7 +42,8 @@ class LoginViewModelTest {
     fun `a new login starts with an empty URL, or the server of the account to reconnect`() {
         assertEquals(LoginState.EnteringUrl(""), viewModel().state.value)
         val reconnect = LoginViewModel(app.container, SavedStateHandle(), "https://cloud.example.org")
-        assertEquals(LoginState.EnteringUrl("https://cloud.example.org"), reconnect.state.value)
+        // The field shows the address after its fixed https:// prefix ("Fixed HTTPS prefix").
+        assertEquals(LoginState.EnteringUrl("cloud.example.org"), reconnect.state.value)
     }
 
     @Test
@@ -67,7 +68,9 @@ class LoginViewModelTest {
         vm.dispatch(LoginEvent.Resumed)
 
         assertEquals(LoginState.LoggedIn(TestApplication.CREDENTIALS), vm.state.value)
-        de.drehtuer.nextrss.awaitValue(app.container.account.state) { it == AccountState.LoggedIn(TestApplication.CREDENTIALS) }
+        de.drehtuer.nextrss.awaitValue(app.container.account.state) {
+            it == AccountState.LoggedIn(TestApplication.CREDENTIALS)
+        }
         de.drehtuer.nextrss.awaitTrue {
             WorkManager.getInstance(app).getWorkInfosForUniqueWork(SyncController.SYNC).get().isNotEmpty()
         }

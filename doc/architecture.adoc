@@ -173,11 +173,16 @@ stateDiagram-v2
 Every (state, event) pair, as `LoginStateMachineTest` checks them. "—" means the event is ignored: the state and the
 screen stay as they are and no effect runs.
 
+`EnteringUrl` holds the text of the address field, which shows a fixed `https://` in front of it. `ServerUrl.fieldText`
+drops a leading `https://` (any case) from what is typed or pasted, so it is not shown twice; `http://` and other
+schemes stay in the field, and `Submit` rejects them. `EnteringUrl(server)` below is `EnteringUrl.forServer(server)`:
+the server URL the app already knows, without its `https://`. On `Submit`, `ServerUrl.parse` adds `https://` again.
+
 |===
 | State \ event | `UrlChanged` | `Submit` | `InitiateSucceeded` | `InitiateFailed` | `Resumed` | `CheckAgain` | `ReopenBrowser` | `PollFinished` | `StartOver`
 
 | `EnteringUrl`
-| `EnteringUrl(text)`, error cleared
+| `EnteringUrl(text)` without a leading `https://`, error cleared
 | valid: `Initiating` + Initiate; invalid: `EnteringUrl` + URL error
 | —
 | —

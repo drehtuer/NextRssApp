@@ -218,6 +218,6 @@ class NavigationTest {
         compose.onNodeWithText(string(R.string.entries_reconnect)).performClick()
 
         waitFor(string(R.string.login_title))
-        compose.onNodeWithText(TestApplication.CREDENTIALS.serverUrl).assertExists()
+        compose.onNodeWithText("cloud.example.org").assertExists() // after the fixed https:// prefix
     }
 }
