@@ -334,4 +334,78 @@ class NavigationTest {
         waitUntilGone("Episode 41")
         assertEquals(setOf(10L, 11L), runBlocking { container.localStore.all().map { it.itemId }.toSet() })
     }
+
+    private fun openEntry(title: String) {
+        compose.onNodeWithText(title).performClick()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(
+                hasContentDescription(string(R.string.entry_more_actions)),
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    /** Marks the shown entry unread once it is shown as read. */
+    private fun markUnreadInMenu() {
+        compose.onNodeWithContentDescription(string(R.string.entry_more_actions)).performClick()
+        val item = hasText(string(R.string.entry_mark_unread)) and androidx.compose.ui.test.hasClickAction()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(item and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(item).performClick()
+        // The menu closes; until then Back would only close it.
+        compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodes(item).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun `an entry starred in the entry view appears in the Starred list (Star an entry)`() {
+        loggedInWith("Episode 42", "Episode 41")
+        launch()
+        waitFor("Episode 42")
+        openEntry("Episode 42")
+
+        compose.onNodeWithContentDescription(string(R.string.entry_star)).performClick()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasContentDescription(string(R.string.entry_star)) and androidx.compose.ui.test.isOn())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        Espresso.pressBack()
+        compose.onNodeWithText(string(R.string.entries_filter_starred)).performClick()
+
+        waitFor("Episode 42")
+        compose.onNodeWithText("Episode 41").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an entry marked unread is listed as unread after going back (Mark unread and go back)`() {
+        loggedInWith("Episode 42", "Episode 41")
+        launch()
+        waitFor("Episode 42")
+        openEntry("Episode 42")
+
+        markUnreadInMenu()
+        Espresso.pressBack()
+
+        waitFor("Episode 41")
+        waitFor("Episode 42")
+        assertEquals(
+            listOf(10L, 11L),
+            runBlocking { container.localStore.entryIds(EntryList.DEFAULT) },
+        )
+    }
+
+    @Test
+    fun `a read entry marked unread leaves the Read list (Returning from an entry marked unread)`() {
+        val read = item(20, 2, title = "Read before", pubDate = 2_000, unread = false)
+        loggedInWith("Episode 42", more = listOf(read))
+        runBlocking { container.showList(EntryList(StateFilter.READ)) }
+        launch()
+        waitFor("Read before")
+        openEntry("Read before")
+
+        markUnreadInMenu()
+        Espresso.pressBack()
+
+        waitFor(string(R.string.entries_empty_read))
+        compose.onNodeWithText("Read before").assertDoesNotExist()
+    }
 }

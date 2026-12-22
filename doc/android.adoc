@@ -425,6 +425,15 @@ available". An entry that is missing on another page, for example because a sync
 and the view stays.
 * Back, from the top bar or the system, leads to the entry list, whichever entry is shown (entry-view "Back after
 swiping").
+* The top bar's actions apply to the entry of the current page (`EntryTopBar.kt`). The star is an
+`IconToggleButton` (filled or outlined star, on or off for screen readers) that calls `SetStarred`. "Open in browser"
+starts `ACTION_VIEW` on the entry's link. The overflow menu holds "Mark unread", enabled while the entry is read, which
+calls `EntryPagerSession.onMarkUnread`, and "Share", which starts the `Intent.createChooser` of an `ACTION_SEND`
+(`text/plain`, the title and the link on two lines in `EXTRA_TEXT`, the title in `EXTRA_SUBJECT` and `EXTRA_TITLE`;
+`EntryLinks`). Open in browser and share are left out when the entry has no link. Without an app for an intent
+nothing happens.
+* Marking read, marking unread and starring run in `AppContainer.scope`, not in the ViewModel's scope, so a change
+made right before the user leaves the entry view is not cancelled with it.
 * Content blocks from `:domain` are rendered natively, not in a WebView: paragraphs and headings as text, list items
 with bullet or number and indentation by depth, quotes with a bar, rules as dividers, attachments as buttons.
 * `RichText` becomes an `AnnotatedString`. Bold, italic and code become span styles, and links become

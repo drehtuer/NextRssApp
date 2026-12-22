@@ -168,6 +168,10 @@ private fun NavGraphBuilder.entryScreen(container: AppContainer, nav: NavHostCon
                 }
 
                 override fun onSettled(page: Int) = vm.onSettled(page)
+
+                override fun onStar(itemId: Long, starred: Boolean) = vm.setStarred(itemId, starred)
+
+                override fun onMarkUnread(itemId: Long) = vm.markUnread(itemId)
             },
         )
     }

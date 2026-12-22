@@ -187,4 +187,35 @@ class EntryViewModelTest {
         // 10 was kept unread before the process died; 11 is marked read.
         awaitTrue { unreadIds() == listOf(12L, 10L, 20L) }
     }
+
+    @Test
+    fun `marking unread keeps the entry unread while swiping back to it (Swiping back to an entry marked unread)`() {
+        stored()
+        val saved = SavedStateHandle()
+        val vm = open(12, saved = saved)
+        vm.onSettled(0)
+        awaitTrue { unreadIds() == listOf(11L, 10L, 20L) }
+
+        vm.markUnread(12)
+        awaitTrue { unreadIds() == listOf(12L, 11L, 10L, 20L) }
+        vm.onSettled(1)
+        vm.onSettled(0)
+
+        awaitTrue { unreadIds() == listOf(12L, 10L, 20L) }
+        assertArrayEquals(longArrayOf(12), saved[EntryViewModel.KEPT_UNREAD])
+    }
+
+    @Test
+    fun `starring and unstarring change the entry and the starred list (Star an entry, Unstar an entry)`() {
+        stored()
+        val vm = open(10)
+        val starred = EntryList(StateFilter.STARRED)
+
+        vm.setStarred(10, true)
+        awaitTrue { runBlocking { container.localStore.entryIds(starred) } == listOf(10L, 20L) }
+        assertTrue(shown(vm, 10) { it.starred }.starred)
+
+        vm.setStarred(10, false)
+        awaitTrue { runBlocking { container.localStore.entryIds(starred) } == listOf(20L) }
+    }
 }

@@ -1,6 +1,7 @@
 package de.drehtuer.nextrss.ui.entry
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -9,7 +10,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -37,6 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /** entry-view spec. */
 @RunWith(RobolectricTestRunner::class)
@@ -70,6 +76,14 @@ class EntryScreenTest {
 
         override fun onSettled(page: Int) {
             calls += "settled $page"
+        }
+
+        override fun onStar(itemId: Long, starred: Boolean) {
+            calls += "star $itemId $starred"
+        }
+
+        override fun onMarkUnread(itemId: Long) {
+            calls += "unread $itemId"
         }
     }
 
@@ -353,5 +367,101 @@ class EntryScreenTest {
         swipe(toNext = true)
         text(R.string.entry_missing).assertIsDisplayed()
         assertEquals(emptyList<String>(), calls.filter { it == "missing" })
+    }
+
+    // Phase 2: the top bar's actions.
+
+    private fun withItem(
+        title: String? = "Episode 42",
+        url: String? = "https://comic.example.org/episode-42",
+        unread: Boolean = true,
+        starred: Boolean = false,
+    ) = EntryViewState.Shown(
+        OpenedEntry(
+            Entry(item(10, 1, title = title, url = url).copy(unread = unread, starred = starred), "Example Comic"),
+            emptyList(),
+        ),
+    )
+
+    private fun action(id: Int) = compose.onNodeWithContentDescription(context.getString(id))
+
+    private fun openMenu() = action(R.string.entry_more_actions).performClick()
+
+    @Test
+    fun `an unstarred entry shows the star off and starring it is reported (Star an entry)`() {
+        show(withItem())
+        action(R.string.entry_star).assertIsOff().performClick()
+        assertEquals(listOf("star 10 true"), calls.filter { it.startsWith("star") })
+    }
+
+    @Test
+    fun `a starred entry shows the star on and unstarring it is reported (Unstar an entry)`() {
+        show(withItem(starred = true))
+        action(R.string.entry_star).assertIsOn().performClick()
+        assertEquals(listOf("star 10 false"), calls.filter { it.startsWith("star") })
+    }
+
+    @Test
+    fun `open in browser starts the browser with the entry's link (Open the entry's page)`() {
+        show(withItem())
+        action(R.string.entry_open_in_browser).performClick()
+        val started = shadowOf(context as android.app.Application).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, started.action)
+        assertEquals("https://comic.example.org/episode-42", started.dataString)
+    }
+
+    @Test
+    fun `share opens the share sheet with title and link (Share an entry)`() {
+        show(withItem())
+        openMenu()
+        text(R.string.entry_share).performClick()
+        val chooser = shadowOf(context as android.app.Application).nextStartedActivity
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        val send = chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertEquals(Intent.ACTION_SEND, send.action)
+        assertEquals("text/plain", send.type)
+        assertEquals("Episode 42\nhttps://comic.example.org/episode-42", send.getStringExtra(Intent.EXTRA_TEXT))
+        assertEquals("Episode 42", send.getStringExtra(Intent.EXTRA_TITLE))
+    }
+
+    @Test
+    fun `without a link neither open in browser nor share is offered (Entry without a link)`() {
+        show(withItem(url = null))
+        action(R.string.entry_open_in_browser).assertDoesNotExist()
+        openMenu()
+        text(R.string.entry_mark_unread).assertExists()
+        text(R.string.entry_share).assertDoesNotExist()
+    }
+
+    @Test
+    fun `mark unread on a read entry is reported`() {
+        show(withItem(unread = false))
+        openMenu()
+        text(R.string.entry_mark_unread).performClick()
+        assertEquals(listOf("unread 10"), calls.filter { it.startsWith("unread") })
+        text(R.string.entry_mark_unread).assertDoesNotExist()
+    }
+
+    @Test
+    fun `mark unread is disabled while the entry is unread`() {
+        show(withItem(unread = true))
+        openMenu()
+        compose.onNode(hasText(context.getString(R.string.entry_mark_unread)) and hasClickAction()).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `no action is offered before the entry is shown`() {
+        show(EntryViewState.Loading)
+        action(R.string.entry_star).assertDoesNotExist()
+        action(R.string.entry_more_actions).assertDoesNotExist()
+        action(R.string.action_back).assertExists()
+    }
+
+    @Test
+    fun `the actions apply to the entry of the current page`() {
+        showPages(PagerSnapshot(listOf(1, 2, 3), 0), three)
+        swipe(toNext = true)
+        action(R.string.entry_star).performClick()
+        assertEquals(listOf("star 2 true"), calls.filter { it.startsWith("star") })
     }
 }

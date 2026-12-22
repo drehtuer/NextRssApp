@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What one page of the entry view shows. */
 sealed interface EntryViewState {
@@ -75,7 +76,28 @@ class EntryViewModel(
 
     /** The pager settled on [page]; the session marks its entry read unless it is kept unread. */
     fun onSettled(page: Int) {
-        viewModelScope.launch { session.await().onSettled(page) }
+        change { it.onSettled(page) }
+    }
+
+    /** Marks [itemId] unread and keeps it unread until the entry view is left (entry-view "Mark unread"). */
+    fun markUnread(itemId: Long) {
+        change { current ->
+            current.onMarkUnread(itemId)
+            withContext(Dispatchers.Main) { saved[KEPT_UNREAD] = current.keptUnread.toLongArray() }
+        }
+    }
+
+    /** Stars or unstars [itemId] (entry-view "Star and unstar"). */
+    fun setStarred(itemId: Long, starred: Boolean) {
+        change { container.setStarred(itemId, starred) }
+    }
+
+    /**
+     * Runs a state change on the session in the container's scope, so it is not cancelled when the user leaves the
+     * entry view right after it.
+     */
+    private fun change(block: suspend (EntryPagerSession) -> Unit) {
+        container.scope.launch { block(session.await()) }
     }
 
     private fun restore(): EntryPagerSession? {
