@@ -348,6 +348,11 @@ stateDiagram-v2
     Loading --> Missing: entry not stored
 ----
 
+The content blocks come from `EntryContent`, which parses the body with `HtmlContentParser` and adds the enclosure.
+An image enclosure comes first unless the body already shows it: as one of its images, or as the target of a link
+around one of them, since feeds like Work Chronicles show a resized copy that links to the original. An image block
+keeps the target of the link it is wrapped in for that check. Other enclosures become a link after the content.
+
 `Shown` keeps the loaded entry, so the entry stays readable although marking it read removed it from the database.
 `Missing` makes the screen return to the entry list with the message "This entry is no longer available".
 

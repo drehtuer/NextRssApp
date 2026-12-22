@@ -132,8 +132,11 @@ private class BlockCollector(private val baseUrl: String?) {
 
     private fun image(element: Element) {
         val url = ContentUrls.image(element.attr("src"), baseUrl) ?: return
+        // Searched in the document rather than in the open styles, so that a quote inside the link still finds it.
+        val link = element.parents().firstOrNull { it.normalName() == "a" }
+            ?.let { ContentUrls.link(it.attr("href"), baseUrl) }
         block {
-            blocks += Image(url, element.attr("alt").ifBlank { null }, element.attr("title").ifBlank { null })
+            blocks += Image(url, element.attr("alt").ifBlank { null }, element.attr("title").ifBlank { null }, link)
         }
     }
 
