@@ -19,6 +19,10 @@ xref:architecture.adoc#modules[Architecture]).
 | `DataStoreCredentialStore`, `KeystoreSecretCipher`
 | <<credential-storage,Credential storage>>
 
+| `:data`
+| `DataStoreSettingsStore`
+| <<settings-storage,Settings storage>>
+
 | `:app`
 | `AppContainer`, `NextRssApplication`
 | <<wiring,Wiring>>
@@ -194,6 +198,35 @@ account is then `LoggedOut` and the user logs in again.
 same file is only possible after the first one's scope has completed, not merely been cancelled.
 * The Keystore is not available under Robolectric. The cipher is therefore a few lines tested on the emulator
 (`KeystoreSecretCipherTest`), and the store around it is tested with `FakeSecretCipher`.
+
+== Settings storage
+
+The reader's remembered choices, `ReaderSettings` of `:domain` (the app's list, immersive mode and each widget's list),
+are stored in one JSON file by `DataStoreSettingsStore`, which implements `SettingsStore`.
+
+|===
+| Part | Implementation
+
+| File
+| `noBackupFilesDir/settings.json` (`DataStoreSettingsStore.FILE_NAME`), managed by DataStore
+(`DataStore<ReaderSettings>`); created with `DataStoreSettingsStore.create(file, scope)`
+
+| Content
+| `ReaderSettings` as JSON (kotlinx.serialization), every setting written out, for example
+`{"appList":{"state":"STARRED","source":{"type":"folder","folderId":5}},"immersive":false,"widgetLists":{"7":{"state":"UNREAD","source":{"type":"all"}}}}`
+
+| Encryption
+| none; the file holds no secrets
+|===
+
+* While the file does not exist, `settings` emits the defaults: all unread, immersive mode off, no widget lists. That
+is the MVP's behaviour, so the first start after the update needs no migration.
+* Keys the app does not know, from a newer version that was rolled back, are ignored. A file that cannot be read is
+replaced by the defaults.
+* `update(transform)` is atomic: DataStore runs the transforms one after the other.
+* As with the credentials, only one store may exist per file in a process.
+* `DataStoreSettingsStoreTest` covers the defaults, the round trips of every setting across a restart, the removal of
+one widget's list and a broken file, under Robolectric.
 
 == Background work
 
