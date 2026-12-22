@@ -3,24 +3,27 @@ ifndef::env-github[]
 include::.attributes-page.adoc[]
 endif::[]
 
-The local copy of feeds and unread entries, and the queue of read-marks for the server, are kept in a Room database
-in `:data`. The database only persists what `:domain` decided; it makes no decisions of its own (see
-xref:architecture.adoc#modules[Architecture]).
+The local copy of folders, feeds and entries, read or unread, and the queue of state changes for the server are kept
+in a Room database in `:data`. The database only persists what `:domain` decided; it makes no decisions of its own
+(see xref:architecture.adoc#modules[Architecture]).
 
 |===
 | Property | Value
 
-| Class
-| `NextRssDatabase` (`data/src/main/kotlin/de/drehtuer/nextrss/data/NextRssDatabase.kt`)
+| Classes
+| `NextRssDatabase` with the migrations (`NextRssDatabase.kt`, `Migrations.kt`), the entities (`Entities.kt`) and the
+DAOs (`Daos.kt`), all in `data/src/main/kotlin/de/drehtuer/nextrss/data/`
 
 | File
 | `nextrss.db` in the app's database directory; excluded from backup
 
 | Schema version
-| 1
+| 2
 
-| Exported schema
-| link:../data/schemas/de.drehtuer.nextrss.data.NextRssDatabase/1.json[`data/schemas/de.drehtuer.nextrss.data.NextRssDatabase/1.json`]
+| Exported schemas
+| link:../data/schemas/de.drehtuer.nextrss.data.NextRssDatabase/1.json[`1.json`] and
+link:../data/schemas/de.drehtuer.nextrss.data.NextRssDatabase/2.json[`2.json`] in
+`data/schemas/de.drehtuer.nextrss.data.NextRssDatabase/`
 
 | Access
 | `RoomLocalStore`, which implements `EntryStore`, `PendingOpStore` and `LocalData` of `:domain`
@@ -34,7 +37,13 @@ primary keys.
 [source,mermaid]
 ----
 erDiagram
+    folders |o..o{ feeds : "folderId, no foreign key"
     feeds ||--o{ items : "feedId, ON DELETE CASCADE"
+    items |o..o{ pending_ops : "itemId, no foreign key"
+    folders {
+        INTEGER id PK
+        TEXT name
+    }
     feeds {
         INTEGER id PK
         TEXT title
@@ -57,14 +66,33 @@ erDiagram
     }
     pending_ops {
         INTEGER itemId PK
-        TEXT op
+        TEXT kind PK
+        INTEGER value
         INTEGER createdAt
     }
 ----
 
+=== `folders`
+
+The folders of Nextcloud News. Like feeds, they are managed in Nextcloud, never in the app.
+
+|===
+| Column | Type | Null | Meaning
+
+| `id`
+| INTEGER
+| no
+| server id, primary key
+
+| `name`
+| TEXT
+| no
+| shown in the drawer and as the list title
+|===
+
 === `feeds`
 
-The feeds subscribed in Nextcloud News. Feeds are managed in Nextcloud, never in the app.
+The feeds subscribed in Nextcloud News.
 
 |===
 | Column | Type | Null | Meaning
@@ -77,7 +105,7 @@ The feeds subscribed in Nextcloud News. Feeds are managed in Nextcloud, never in
 | `title`
 | TEXT
 | no
-| shown as the entry's source
+| shown as the entry's source, in the drawer and as the list title
 
 | `url`
 | TEXT
@@ -92,12 +120,17 @@ The feeds subscribed in Nextcloud News. Feeds are managed in Nextcloud, never in
 | `folderId`
 | INTEGER
 | yes
-| Nextcloud folder; `null` for no folder. Stored, not used yet.
+| `folders.id`, or `null` for no folder
 |===
+
+`folderId` has no foreign key. Nextcloud removes the feeds of a deleted folder itself, so the next sync removes them
+here too. A feed whose folder is not stored is listed with the feeds without a folder (`sourceTree()` in `:domain`
+decides this), and a list of that folder id still finds it.
 
 === `items`
 
-The unread entries.
+The entries: every unread one, the 200 newest read or not, and every starred one (see
+xref:nextcloud.adoc#reconciliation[Reconciliation]).
 
 |===
 | Column | Type | Null | Meaning
@@ -145,21 +178,25 @@ The unread entries.
 | `starred`
 | INTEGER (boolean)
 | no
-| stored for the star feature, not used yet
+| `1` for a starred entry
 
 | `unread`
 | INTEGER (boolean)
 | no, default `1`
-| always `1` for now: an entry marked read is deleted instead (see below)
+| `0` once the entry is read, on the device or on the server; the default is from schema 1 and never used, every
+write sets the column
 |===
 
-Indices: `index_items_feedId` (`feedId`, for the foreign key) and `index_items_pubDate_id` (`pubDate`, `id`, for the
-list order).
+Indices:
+
+* `index_items_feedId` (`feedId`), for the foreign key;
+* `index_items_pubDate_id` (`pubDate`, `id`), for the list order;
+* `index_items_unread_pubDate_id` (`unread`, `pubDate`, `id`), for the Unread and Read filters and the unread counts;
+* `index_items_starred` (`starred`), for the Starred filter.
 
 === `pending_ops`
 
-Changes made on the device that the server has not confirmed yet. There is no foreign key to `items`, because an item
-is deleted from `items` the moment it is marked read, while its op waits for delivery.
+State changes made on the device that the server has not confirmed yet: the latest value per item and kind.
 
 |===
 | Column | Type | Null | Meaning
@@ -167,51 +204,154 @@ is deleted from `items` the moment it is marked read, while its op waits for del
 | `itemId`
 | INTEGER
 | no
-| the item's server id, primary key: one op per item
+| the item's server id; primary key together with `kind`
 
-| `op`
+| `kind`
 | TEXT
 | no
-| `READ` (the only op so far)
+| `READ` or `STARRED`, the name of `PendingOp.Kind`
+
+| `value`
+| INTEGER (boolean)
+| no
+| `1` for read or starred, `0` for unread or unstarred
 
 | `createdAt`
 | INTEGER
 | no
-| seconds since the epoch
+| seconds since the epoch; tells an op apart from a later one of the same item and kind
 |===
 
-One row per item means that a later op replaces an earlier one. A future `UNREAD` op will plug in there.
+* *One row per item and kind.* Reading and then starring an entry are two rows, both delivered. Reading and then
+marking it unread is one row with the later value and time: the newer op replaces the older one, nothing is cancelled.
+* *No foreign key to `items`.* A sync may delete an item, for example with its feed, while its op still waits for
+delivery. The op stays and is delivered.
+
+== Migrations
+
+`NextRssDatabase.create(context)` adds every migration. There is no destructive fallback: a migration that fails is a
+bug, and dropping the database would lose the queued changes.
+
+=== 1 to 2
+
+`MIGRATION_1_2` (`Migrations.kt`) is written by hand, because Room's auto-migration cannot change a primary key:
+
+[source,sql]
+----
+CREATE TABLE IF NOT EXISTS `folders` (`id` INTEGER NOT NULL, `name` TEXT NOT NULL, PRIMARY KEY(`id`));
+CREATE TABLE IF NOT EXISTS `pending_ops_new` (`itemId` INTEGER NOT NULL, `kind` TEXT NOT NULL,
+    `value` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`itemId`, `kind`));
+INSERT INTO `pending_ops_new` (`itemId`, `kind`, `value`, `createdAt`)
+    SELECT `itemId`, 'READ', 1, `createdAt` FROM `pending_ops` WHERE `op` = 'READ';
+DROP TABLE `pending_ops`;
+ALTER TABLE `pending_ops_new` RENAME TO `pending_ops`;
+CREATE INDEX IF NOT EXISTS `index_items_unread_pubDate_id` ON `items` (`unread`, `pubDate`, `id`);
+CREATE INDEX IF NOT EXISTS `index_items_starred` ON `items` (`starred`);
+----
+
+* Every op of schema 1 is a read-mark (`op = 'READ'`, the only op there was). It becomes `(READ, 1)` with the same
+`createdAt`, so read-marks queued offline before the update are delivered after it.
+* Schema 1 deleted an item when it was read, so its items are all unread and keep `unread = 1`. Its read-marks name
+items that are no longer stored, which `pending_ops` allows.
+* The new folders arrive with the first sync after the update.
 
 == Queries
 
-All queries are in `EntryDao`.
+The queries are in three DAOs: `EntryDao` (items), `SourceDao` (folders and feeds) and `PendingOpDao` (the queue).
+Every `Flow` emits the current result, then again after every change of its tables; `RoomLocalStore` drops repeated
+equal results (`distinctUntilChanged()`).
 
 |===
 | Query | SQL (shortened) | Used for
 
-| `unreadEntries()`
-| `SELECT items.id, items.title, feeds.title, items.pubDate FROM items JOIN feeds … WHERE items.unread = 1 ORDER BY items.pubDate DESC, items.id DESC`
-| the entry list and the widget, as a `Flow` that emits on every change
+| `EntryDao.entries(…)`
+| `SELECT items.id, items.title, feeds.title, items.pubDate, items.unread, items.starred` + the list query below
+| the entry list and the widgets, as a `Flow`
 
-| `entry(itemId)`
-| `SELECT items.*, feeds.title FROM items JOIN feeds … WHERE items.id = :itemId`
-| opening an entry
+| `EntryDao.entryIds(…)`
+| `SELECT items.id` + the list query below
+| the snapshot of the entry pager
 
-| `feedIds()`, `itemIds()`
-| `SELECT id FROM feeds` / `items`
+| `EntryDao.entry(id)`
+| `SELECT items.*, feeds.title FROM items JOIN feeds … WHERE items.id = :id`
+| the entry view, as a `Flow` that follows star and read changes
+
+| `EntryDao.unreadCounts()`
+| `SELECT feedId, COUNT(*) FROM items WHERE unread = 1 GROUP BY feedId`
+| the drawer; `sourceTree()` in `:domain` sums them per folder and in total
+
+| `EntryDao.itemIds()`
+| `SELECT id FROM items`
 | reconciliation
 
-| `pendingOps()`
-| `SELECT * FROM pending_ops ORDER BY createdAt, itemId`
-| delivering read-marks, oldest first
+| `SourceDao.folders()`, `SourceDao.feeds()`
+| `SELECT * FROM folders` / `feeds`
+| the drawer, the list titles, the widget configuration and reconciliation, as `Flow`
 
-| `pendingItemIds()`
-| `SELECT itemId FROM pending_ops`
-| reconciliation
+| `PendingOpDao.all()`
+| `SELECT * FROM pending_ops ORDER BY createdAt, itemId, kind`
+| delivering state changes, oldest first; reconciliation
 |===
 
-The list order, newest first with the id as tie-breaker, is the same as `ENTRY_ORDER` in `:domain`, so entries with
-the same publish date keep their order across refreshes.
+=== List query
+
+One parameterized query serves every list (`EntryList`, state filter × source):
+
+[source,sql]
+----
+FROM items JOIN feeds ON feeds.id = items.feedId
+WHERE items.unread IN (:unread) AND items.starred IN (:starred)
+  AND (:folderId IS NULL OR feeds.folderId = :folderId)
+  AND (:feedId IS NULL OR items.feedId = :feedId)
+ORDER BY items.pubDate DESC, items.id DESC
+----
+
+`RoomLocalStore` fills in the parameters from the `EntryList`:
+
+|===
+| List | `:unread` | `:starred` | `:folderId` | `:feedId`
+
+| State Unread
+| `1`
+| `0, 1`
+|
+|
+
+| State Read
+| `0`
+| `0, 1`
+|
+|
+
+| State Starred
+| `0, 1`
+| `1`
+|
+|
+
+| Source All
+|
+|
+| `null`
+| `null`
+
+| Source Folder
+|
+|
+| the folder's id
+| `null`
+
+| Source Feed
+|
+|
+| `null`
+| the feed's id
+|===
+
+These are the rules of `EntryList.matches()` in `:domain`. `EntryStoreContract`, which the in-memory fake passes too,
+runs the entry-filters scenarios against this query, so the two cannot drift apart unnoticed. The order is
+`ENTRY_ORDER` of `:domain`: newest first, the id as tie-breaker, so entries with the same publish date keep their
+order across refreshes.
 
 == Transactions
 
@@ -221,19 +361,26 @@ Every change goes through `RoomLocalStore`, and each method is one transaction.
 | Method | Steps | Called by
 
 | `apply(plan)`
-| 1. delete `plan.feedIdsToDelete` (their items go with them); 2. delete `plan.itemIdsToDelete`; 3. upsert `plan.feedsToUpsert`; 4. upsert `plan.itemsToUpsert`
+| 1. delete `plan.folderIdsToDelete`; 2. delete `plan.feedIdsToDelete` (their items go with them); 3. delete
+`plan.itemIdsToDelete`; 4. upsert `plan.foldersToUpsert`; 5. upsert `plan.feedsToUpsert`; 6. upsert
+`plan.itemsToUpsert`
 | each successful sync
 
-| `markRead(itemId, at)`
-| delete the item if it is unread; if one was deleted, upsert `pending_ops(itemId, READ, at)`. Returns whether an item was deleted.
-| opening an entry
+| `setRead(itemId, read, at)`
+| `UPDATE items SET unread = :unread WHERE id = :itemId AND unread != :unread`; if a row changed, upsert
+`pending_ops(itemId, READ, read, at)`. Returns whether a row changed.
+| `MarkRead` (the entry pager), `MarkUnread` (the entry view)
+
+| `setStarred(itemId, starred, at)`
+| the same for `starred` and `(itemId, STARRED, starred, at)`
+| `SetStarred` (the entry view)
 
 | `remove(ops)`
-| delete each op matching all of `itemId`, `op` and `createdAt`
+| delete each op matching all of `itemId`, `kind`, `value` and `createdAt`
 | after the server confirmed the ops
 
 | `clear()`
-| delete all feeds (their items go with them), delete all ops
+| delete all folders, all feeds (their items go with them) and all ops
 | logout
 |===
 
@@ -243,36 +390,49 @@ Details:
 of its items. Room's `@Upsert` updates in place.
 * *Feeds before items.* In `apply`, feeds are written before items, so an item's feed always exists.
 * *Chunked deletes.* Id lists are deleted in chunks of 500, below SQLite's limit on the number of parameters.
-* *Exact op removal.* `remove` matches the full op, so an op queued again for the same item after the delivery
-started survives and is sent next time.
+* *Nothing to change, nothing queued.* `setRead` and `setStarred` queue an op only if the flag changed, so an item
+that is not stored, or already has the value, gives `false` and leaves the queue as it is.
+* *Exact op removal.* `remove` matches the full op, so an op queued again for the same item and kind while the
+delivery was under way survives and is sent next time.
 
 == Life of an entry
+
+Read entries stay on the device. An entry leaves when a sync no longer finds it in the sync window and no change of
+it waits for delivery, when its feed is deleted, or on logout.
 
 [source,mermaid]
 ----
 stateDiagram-v2
-    [*] --> Stored: sync, unread on the server
-    Stored --> Stored: sync, still unread (updated)
-    Stored --> [*]: sync, read elsewhere or purged
-    Stored --> Queued: opened on the device
-    Queued --> [*]: read-mark delivered
+    [*] --> Stored: sync, in the window (unread, 200 newest or starred)
+    Stored --> Stored: sync, still in the window (updated)
+    Stored --> Changed: read, marked unread, starred or unstarred on the device
+    Changed --> Changed: another change, or a sync (queued values override the server's)
+    Changed --> Stored: every queued op of the entry delivered
+    Stored --> [*]: sync, outside the window, or feed deleted
+    Changed --> [*]: feed deleted (the ops stay queued)
 ----
 
-* *Stored:* a row in `items`.
-* *Queued:* no row in `items`, a `READ` row in `pending_ops`. A sync in this state skips the item even if the server
-still reports it as unread, so it cannot reappear before its read-mark is delivered. Read-marks are delivered at the
-start of every sync and shortly after an entry is opened.
+* *Stored:* a row in `items` with the server's `unread` and `starred`; it is listed under the filters it matches.
+* *Changed:* the row has the flags the user set, and `pending_ops` has a row per changed kind. A sync updates the
+entry's other fields but keeps the queued values, and does not delete it even outside the window, so a change cannot
+be undone by a sync before it is delivered. State changes are delivered at the start of every sync and shortly after
+each change.
 
 == Changing the schema
 
-* Raise the version in `@Database`, keep the exported JSON of every version in `data/schemas/`, and add a migration.
-There is none yet.
+* Raise the version in `@Database`, keep the exported JSON of every version in `data/schemas/`, and add a migration
+to `NextRssDatabase.create` with a test in `NextRssDatabaseMigrationTest`.
 * Update this document and the test fixtures with the schema.
-* `design.md` §6 lists a column `fetchedAt` that was not implemented; this document follows the code.
+* `add-mvp-reader/design.md` §6 lists a column `fetchedAt` that was not implemented; this document follows the code.
 
 == Tests
 
-* `NextRssDatabaseTest`: the DAO on an in-memory database under Robolectric.
+All run on the JVM under Robolectric.
+
 * `RoomLocalStoreContractTest` runs `EntryStoreContract` from ``:domain``'s test fixtures, the same cases the in-memory
-fake has to pass, against the Room implementation.
-* `DeepLinkTest` (instrumented) uses the real database on the emulator.
+fake has to pass, against the Room implementation: the store, the entry-filters rules of the list query and the state
+change queue.
+* `NextRssDatabaseMigrationTest` creates schema 1 databases from `1.json` with Room's `MigrationTestHelper`, migrates
+them and validates the result against `2.json`, then opens them as the app does. The test source set has the
+exported schemas as assets for this.
+* `NextRssDatabaseTest`: the database file and the exported schema of every version.

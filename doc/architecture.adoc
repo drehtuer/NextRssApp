@@ -23,7 +23,7 @@ the code disagree, the code is right and this document has to be fixed.
    |   \
    |    \--> :nextcloud   Kotlin/JVM: Retrofit/OkHttp client for News API v1-3 and Login Flow v2
    v           |
-  :data        |          Android library: Room stores, DataStore credential store, Keystore cipher
+  :data        |          Android library: Room stores, DataStore credential and settings stores, Keystore cipher
    |           |
    v           v
   :domain                 Kotlin/JVM: all decisions (state machines, sync, parsing) and the interfaces the others implement
@@ -44,7 +44,7 @@ the code disagree, the code is right and this document has to be fixed.
 
 | `:data`
 | Android library
-| `RoomLocalStore` (`EntryStore`, `PendingOpStore`, `LocalData`), `DataStoreCredentialStore`, `KeystoreSecretCipher`
+| `RoomLocalStore` (`EntryStore`, `PendingOpStore`, `LocalData`), `DataStoreCredentialStore`, `DataStoreSettingsStore` (`SettingsStore`), `KeystoreSecretCipher`
 | `:domain`, Room, DataStore
 
 | `:app`

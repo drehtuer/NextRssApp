@@ -46,6 +46,7 @@ retrofit-kotlinx-serialization = { module = "com.squareup.retrofit2:converter-ko
 # :data
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
 datastore = { module = "androidx.datastore:datastore", version.ref = "datastore" }
 
 # :app

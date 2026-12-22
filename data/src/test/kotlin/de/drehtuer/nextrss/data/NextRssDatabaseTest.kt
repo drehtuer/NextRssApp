@@ -26,7 +26,9 @@ class NextRssDatabaseTest {
     }
 
     @Test
-    fun `the schema of version 1 is kept in the repository`() {
-        assertTrue(File("schemas/de.drehtuer.nextrss.data.NextRssDatabase/1.json").isFile)
+    fun `the schema of every version is kept in the repository`() {
+        (1..database.openHelper.writableDatabase.version).forEach { version ->
+            assertTrue(File("schemas/de.drehtuer.nextrss.data.NextRssDatabase/$version.json").isFile, "$version")
+        }
     }
 }
