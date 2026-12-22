@@ -13,8 +13,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavHostController
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -23,6 +24,7 @@ import coil3.SingletonImageLoader
 import de.drehtuer.nextrss.AppContainer
 import de.drehtuer.nextrss.domain.account.AccountState
 import de.drehtuer.nextrss.domain.account.serverUrl
+import de.drehtuer.nextrss.domain.entry.EntryList
 import de.drehtuer.nextrss.domain.login.LoginEvent
 import de.drehtuer.nextrss.ui.entries.EntryListScreen
 import de.drehtuer.nextrss.ui.entries.EntryListViewModel
@@ -41,11 +43,18 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class LoginRoute(val serverUrl: String? = null)
 
+/** The entry list; it shows the app's remembered list (`ReaderSettings.appList`). */
 @Serializable
 data object EntriesRoute
 
+/** The entry [itemId], opened from [list]: the app's list, or a widget's (design.md §10). */
 @Serializable
-data class EntryRoute(val itemId: Long)
+data class EntryRoute(val itemId: Long, val list: EntryList) {
+    companion object {
+        /** The navigation types of the arguments that are not basic types. */
+        val typeMap = mapOf(kotlin.reflect.typeOf<EntryList>() to EntryListNavType)
+    }
+}
 
 @Serializable
 data object SettingsRoute
@@ -58,10 +67,11 @@ private const val ENTRY_MISSING = "entryMissing"
 
 /**
  * The screens (design.md §11). The start follows the account: the login without one, the entry list with one; a
- * logout returns to the login and a completed login leaves it. [requestedEntry] opens an entry on top of the list.
+ * logout returns to the login and a completed login leaves it. [deepLinks] carries what a widget asked to show: an
+ * entry opens on top of the list, a list becomes the app's list.
  */
 @Composable
-fun NextRssNavigation(container: AppContainer, requestedEntry: StateFlow<Long?>, onEntryRequestHandled: () -> Unit) {
+fun NextRssNavigation(container: AppContainer, deepLinks: StateFlow<DeepLink?>, onDeepLinkHandled: () -> Unit) {
     val account by container.account.state.collectAsStateWithLifecycle()
     // Nothing is shown for the moment it takes to read the stored account.
     if (account == AccountState.Loading) return
@@ -69,79 +79,109 @@ fun NextRssNavigation(container: AppContainer, requestedEntry: StateFlow<Long?>,
     val start = remember { if (account == AccountState.LoggedOut) LoginRoute() else EntriesRoute }
 
     NavHost(nav, startDestination = start) {
-        composable<LoginRoute> { entry ->
-            val route = entry.toRoute<LoginRoute>()
-            val vm = viewModel { LoginViewModel(container, createSavedStateHandle(), route.serverUrl) }
-            val state by vm.state.collectAsStateWithLifecycle()
-            val context = LocalContext.current
-            LaunchedEffect(vm) { vm.browserRequests.collect { openInBrowser(context, it) } }
-            // The login result is fetched only when the app is in front again (nextcloud-auth "Wait for return to the app").
-            LifecycleResumeEffect(vm) {
-                vm.dispatch(LoginEvent.Resumed)
-                onPauseOrDispose {}
-            }
-            LoginScreen(state, vm::dispatch)
-        }
-        composable<EntriesRoute> { entry ->
-            val vm = viewModel { EntryListViewModel(container) }
-            val state by vm.state.collectAsStateWithLifecycle()
-            val missing by entry.savedStateHandle.getStateFlow(ENTRY_MISSING, false).collectAsStateWithLifecycle()
-            EntryListScreen(
-                state = state,
-                entryMissing = missing,
-                onRefresh = vm::refresh,
-                onOpen = { nav.navigate(EntryRoute(it)) },
-                onSettings = { nav.navigate(SettingsRoute) },
-                onReconnect = { nav.navigate(LoginRoute(container.account.state.value.serverUrl)) },
-                onEntryMissingShown = { entry.savedStateHandle[ENTRY_MISSING] = false },
-            )
-        }
-        composable<EntryRoute> { entry ->
-            val route = entry.toRoute<EntryRoute>()
-            val vm = viewModel { EntryViewModel(container, route.itemId) }
-            val state by vm.state.collectAsStateWithLifecycle()
-            EntryScreen(
-                state = state,
-                imageLoader = SingletonImageLoader.get(LocalContext.current),
-                onBack = { nav.popBackStack() },
-                onMissing = {
-                    nav.previousBackStackEntry?.savedStateHandle?.set(ENTRY_MISSING, true)
-                    nav.popBackStack()
-                },
-            )
-        }
-        composable<SettingsRoute> {
-            val vm = viewModel { SettingsViewModel(container) }
-            val state by vm.state.collectAsStateWithLifecycle()
-            SettingsScreen(
-                state = state,
-                onLogout = vm::logoutRequested,
-                onConfirmLogout = vm::logoutConfirmed,
-                onConfirmOfflineLogout = vm::offlineLogoutConfirmed,
-                onDismissDialog = vm::dialogDismissed,
-                onLicenses = { nav.navigate(LicensesRoute) },
-                onBack = { nav.popBackStack() },
-            )
-        }
-        composable<LicensesRoute> {
-            val context = LocalContext.current
-            LicensesScreen(gplText = remember { Licenses.gplText(context) }, onBack = { nav.popBackStack() })
-        }
+        loginScreen(container)
+        entryListScreen(container, nav)
+        entryScreen(container, nav)
+        settingsScreens(container, nav)
     }
 
     LaunchedEffect(account) { followAccount(nav, account) }
 
-    val requested by requestedEntry.collectAsStateWithLifecycle()
-    LaunchedEffect(requested, account) {
-        val itemId = requested ?: return@LaunchedEffect
-        // Without an account the login stays; the entry cannot be shown anyway.
-        if (account !is AccountState.LoggedOut) {
-            nav.navigate(EntryRoute(itemId)) {
-                popUpTo<EntriesRoute>()
-                launchSingleTop = true
-            }
+    val link by deepLinks.collectAsStateWithLifecycle()
+    LaunchedEffect(link, account) {
+        val requested = link ?: return@LaunchedEffect
+        // Without an account the login stays; the entry or the list cannot be shown anyway.
+        if (account !is AccountState.LoggedOut) show(nav, container, requested)
+        onDeepLinkHandled()
+    }
+}
+
+private fun NavGraphBuilder.loginScreen(container: AppContainer) {
+    composable<LoginRoute> { entry ->
+        val route = entry.toRoute<LoginRoute>()
+        val vm = viewModel { LoginViewModel(container, createSavedStateHandle(), route.serverUrl) }
+        val state by vm.state.collectAsStateWithLifecycle()
+        val context = LocalContext.current
+        LaunchedEffect(vm) { vm.browserRequests.collect { openInBrowser(context, it) } }
+        // The login result is fetched only when the app is in front again
+        // (nextcloud-auth "Wait for return to the app").
+        LifecycleResumeEffect(vm) {
+            vm.dispatch(LoginEvent.Resumed)
+            onPauseOrDispose {}
         }
-        onEntryRequestHandled()
+        LoginScreen(state, vm::dispatch)
+    }
+}
+
+private fun NavGraphBuilder.entryListScreen(container: AppContainer, nav: NavHostController) {
+    composable<EntriesRoute> { entry ->
+        val vm = viewModel { EntryListViewModel(container) }
+        val state by vm.state.collectAsStateWithLifecycle()
+        val missing by entry.savedStateHandle.getStateFlow(ENTRY_MISSING, false).collectAsStateWithLifecycle()
+        EntryListScreen(
+            state = state,
+            entryMissing = missing,
+            onRefresh = vm::refresh,
+            onOpen = { nav.navigate(EntryRoute(it, state?.list ?: EntryList.DEFAULT)) },
+            onSettings = { nav.navigate(SettingsRoute) },
+            onReconnect = { nav.navigate(LoginRoute(container.account.state.value.serverUrl)) },
+            onEntryMissingShown = { entry.savedStateHandle[ENTRY_MISSING] = false },
+        )
+    }
+}
+
+private fun NavGraphBuilder.entryScreen(container: AppContainer, nav: NavHostController) {
+    composable<EntryRoute>(typeMap = EntryRoute.typeMap) { entry ->
+        val route = entry.toRoute<EntryRoute>()
+        val vm = viewModel { EntryViewModel(container, route.itemId, route.list) }
+        val state by vm.state.collectAsStateWithLifecycle()
+        EntryScreen(
+            state = state,
+            imageLoader = SingletonImageLoader.get(LocalContext.current),
+            onBack = { nav.popBackStack() },
+            onMissing = {
+                nav.previousBackStackEntry?.savedStateHandle?.set(ENTRY_MISSING, true)
+                nav.popBackStack()
+            },
+        )
+    }
+}
+
+private fun NavGraphBuilder.settingsScreens(container: AppContainer, nav: NavHostController) {
+    composable<SettingsRoute> {
+        val vm = viewModel { SettingsViewModel(container) }
+        val state by vm.state.collectAsStateWithLifecycle()
+        SettingsScreen(
+            state = state,
+            onLogout = vm::logoutRequested,
+            onConfirmLogout = vm::logoutConfirmed,
+            onConfirmOfflineLogout = vm::offlineLogoutConfirmed,
+            onDismissDialog = vm::dialogDismissed,
+            onLicenses = { nav.navigate(LicensesRoute) },
+            onBack = { nav.popBackStack() },
+        )
+    }
+    composable<LicensesRoute> {
+        val context = LocalContext.current
+        LicensesScreen(gplText = remember { Licenses.gplText(context) }, onBack = { nav.popBackStack() })
+    }
+}
+
+/**
+ * Shows what a widget asked for (design.md §10). An entry opens on top of the entry list, which shows the app's own
+ * list, so Back leads there. A list becomes the app's list, and the entry list is shown.
+ */
+private suspend fun show(nav: NavHostController, container: AppContainer, link: DeepLink) {
+    val route = when (link) {
+        is DeepLink.Entry -> EntryRoute(link.itemId, link.list)
+        is DeepLink.ShowList -> {
+            container.showList(link.list)
+            EntriesRoute
+        }
+    }
+    nav.navigate(route) {
+        popUpTo<EntriesRoute>()
+        launchSingleTop = true
     }
 }
 

@@ -2,32 +2,37 @@ package de.drehtuer.nextrss.ui
 
 import android.content.Context
 import android.content.Intent
-import androidx.lifecycle.Lifecycle
-import androidx.test.core.app.ActivityScenario
-import androidx.test.core.app.ApplicationProvider
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.isDialog
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import de.drehtuer.nextrss.R
 import de.drehtuer.nextrss.TestApplication
 import de.drehtuer.nextrss.awaitValue
 import de.drehtuer.nextrss.domain.account.AccountState
+import de.drehtuer.nextrss.domain.entry.EntryList
+import de.drehtuer.nextrss.domain.entry.EntrySource
+import de.drehtuer.nextrss.domain.entry.Item
+import de.drehtuer.nextrss.domain.entry.StateFilter
 import de.drehtuer.nextrss.domain.entry.SyncPlan
 import de.drehtuer.nextrss.domain.entry.TestData.feed
 import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.domain.login.PollResult
 import de.drehtuer.nextrss.domain.service.ServiceError
-import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,11 +66,13 @@ class NavigationTest {
         compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
     }
 
-    private fun loggedInWith(vararg titles: String) = runBlocking {
+    private fun loggedInWith(vararg titles: String, more: List<Item> = emptyList()) = runBlocking {
         container.account.state.first { it != AccountState.Loading }
         container.account.loggedIn(TestApplication.CREDENTIALS)
         val items = titles.mapIndexed { i, title -> item(10L + i, 1, title = title, pubDate = 1_000L - i) }
-        container.localStore.apply(SyncPlan(listOf(feed(1, "Example Comic")), itemsToUpsert = items))
+        container.localStore.apply(
+            SyncPlan(listOf(feed(1, "Example Comic"), feed(2, "Other Feed")), itemsToUpsert = items + more),
+        )
     }
 
     private fun launch(intent: Intent = Intent(context, MainActivity::class.java)) {
@@ -131,7 +138,7 @@ class NavigationTest {
     @Test
     fun `an entry tapped in the widget opens on top of the list and is marked read (Tap entry in widget)`() {
         loggedInWith("Episode 42", "Episode 41")
-        launch(EntryIntents.open(context, 10))
+        launch(EntryIntents.open(context, 10, EntryList.DEFAULT))
 
         waitFor("Example Comic")
         compose.onNodeWithText("Episode 42").assertExists()
@@ -139,7 +146,55 @@ class NavigationTest {
 
         waitFor("Episode 41")
         waitUntilGone("Episode 42")
-        assertEquals(listOf(10L), runBlocking { container.localStore.pendingItemIds().toList() })
+        assertEquals(listOf(10L), runBlocking { container.localStore.all().map { it.itemId } })
+    }
+
+    @Test
+    fun `back from an entry of a widget's list leads to the app's own list (design 10)`() {
+        val starred = item(20, 2, title = "Starred elsewhere", pubDate = 2_000, starred = true, unread = false)
+        loggedInWith("Episode 42", more = listOf(starred))
+        launch(EntryIntents.open(context, 20, EntryList(StateFilter.STARRED, EntrySource.Feed(2))))
+
+        waitFor("Starred elsewhere")
+        Espresso.pressBack()
+
+        // The app's list, all unread, and not the widget's starred one.
+        waitFor("Episode 42")
+        waitUntilGone("Starred elsewhere")
+        assertEquals(EntryList.DEFAULT, app.settings.settings.value.appList)
+    }
+
+    @Test
+    fun `the widget's header shows its list in the app and remembers it (Open the list from the header)`() {
+        val starred = item(20, 2, title = "Starred elsewhere", pubDate = 2_000, starred = true, unread = false)
+        loggedInWith("Episode 42", more = listOf(starred))
+        val list = EntryList(StateFilter.STARRED, EntrySource.Feed(2))
+        launch(EntryIntents.showList(context, list))
+
+        waitFor("Starred elsewhere")
+        compose.onNodeWithText("Episode 42").assertDoesNotExist()
+        assertEquals(list, app.settings.settings.value.appList)
+    }
+
+    @Test
+    fun `the widget's header leaves an open entry for the list`() {
+        loggedInWith("Episode 42", "Episode 41")
+        val entry = EntryIntents.open(context, 11, EntryList.DEFAULT)
+        val controller = Robolectric.buildActivity(MainActivity::class.java, entry).setup()
+        val back = hasContentDescription(string(R.string.action_back))
+        try {
+            compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodes(back).fetchSemanticsNodes().isNotEmpty() }
+
+            controller.newIntent(EntryIntents.showList(context, EntryList(StateFilter.READ)))
+
+            compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodes(back).fetchSemanticsNodes().isEmpty() }
+            // Episode 41 was read when it was opened, so the read list shows it, and only it.
+            waitFor("Episode 41")
+            compose.onNodeWithText("Episode 42").assertDoesNotExist()
+            assertEquals(EntryList(StateFilter.READ), app.settings.settings.value.appList)
+        } finally {
+            controller.pause().stop().destroy()
+        }
     }
 
     @Test
@@ -150,7 +205,7 @@ class NavigationTest {
         try {
             waitFor("Episode 42")
 
-            controller.newIntent(EntryIntents.open(context, 11))
+            controller.newIntent(EntryIntents.open(context, 11, EntryList.DEFAULT))
 
             waitFor("Example Comic")
             compose.onNodeWithText("Episode 41").assertExists()
@@ -162,7 +217,7 @@ class NavigationTest {
     @Test
     fun `a widget entry that is gone opens the list with a message (Entry no longer available)`() {
         loggedInWith("Episode 42")
-        launch(EntryIntents.open(context, 99))
+        launch(EntryIntents.open(context, 99, EntryList.DEFAULT))
 
         waitFor(string(R.string.entry_missing))
         compose.onNodeWithText("Episode 42").assertExists()
@@ -170,7 +225,7 @@ class NavigationTest {
 
     @Test
     fun `a widget tap without an account opens the login (Not logged in)`() {
-        launch(EntryIntents.open(context, 10))
+        launch(EntryIntents.open(context, 10, EntryList.DEFAULT))
         waitFor(string(R.string.login_title))
     }
 

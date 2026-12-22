@@ -53,8 +53,8 @@
     <string name="settings_logging_out">Logging out…</string>
     <string name="settings_logout_offline">The server cannot be reached.</string>
     <plurals name="settings_logout_offline_unsent">
-        <item quantity="one">%d entry marked read on this device has not been sent and will stay unread in Nextcloud.</item>
-        <item quantity="other">%d entries marked read on this device have not been sent and will stay unread in Nextcloud.</item>
+        <item quantity="one">%d change made on this device (read, unread, starred or unstarred) has not been sent and will be lost.</item>
+        <item quantity="other">%d changes made on this device (read, unread, starred or unstarred) have not been sent and will be lost.</item>
     </plurals>
     <string name="settings_logout_offline_password">The app password stays valid; you can revoke it in the Nextcloud security settings.</string>
     <string name="settings_logout_anyway">Log out anyway</string>

@@ -121,9 +121,9 @@ private fun LogoutDialogs(dialog: LogoutDialog, onConfirm: () -> Unit, onConfirm
                         Text(stringResource(R.string.settings_logout_offline), style = message, color = colors.onSurface)
                     }
                     val detail = MaterialTheme.typography.bodyMedium
-                    if (dialog.unsentReadMarks > 0) {
+                    dialog.unsentChanges.takeIf { it > 0 }?.let { unsent ->
                         Text(
-                            pluralStringResource(R.plurals.settings_logout_offline_unsent, dialog.unsentReadMarks, dialog.unsentReadMarks),
+                            pluralStringResource(R.plurals.settings_logout_offline_unsent, unsent, unsent),
                             style = detail,
                             color = colors.onSurfaceVariant,
                         )

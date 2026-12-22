@@ -39,7 +39,7 @@ These tasks were still open when `add-mvp-reader` was archived (see its tasks.md
 - [x] 4.1 Tests, then implement `EntryPagerSession`: a snapshot taken from `entryIds(list)`, with a fallback to `[itemId]`; the start index; `onSettled(page)`, which marks read unless the item is kept unread; and `onMarkUnread`. Split `OpenEntry` into `LoadEntry` and the session's mark-read decision. Verify the tests for every "Swipe between entries" and "Mark read on open" scenario.
 - [x] 4.2 Tests, then implement the `ImmersiveMode` state machine (Off, Hidden, Shown × Toggle, TapContent, Scroll, Leave). Verify a test for each of the 12 (state, event) pairs, the ignored ones included, and for the start state from the preference.
 - [x] 4.3 Tests, then extend `widgetState()` with the widget's `EntryList`, title, empty kind and star markers. Verify the tests for the home-widget "Widget states" and "Header name" scenarios.
-- [ ] 4.4 Add the entry pager and immersive-mode state machines to `doc/architecture.adoc` as Mermaid diagrams, and replace "runs `OpenEntry` once" in the entry view section of `doc/android.adoc` with `LoadEntry` and the session's mark-read decision. Verify that both render without warnings.
+- [x] 4.4 Add the entry pager and immersive-mode state machines to `doc/architecture.adoc` as Mermaid diagrams, and replace "runs `OpenEntry` once" in the entry view section of `doc/android.adoc` with `LoadEntry` and the session's mark-read decision. Verify that both render without warnings.
 
 ## 5. Nextcloud client (`:nextcloud`)
 
@@ -57,9 +57,9 @@ These tasks were still open when `add-mvp-reader` was archived (see its tasks.md
 
 ## 7. App wiring and background work (`:app`)
 
-- [ ] 7.1 Tests, then wire the new stores, the use cases and `StateChangePusher` in `AppContainer`. Rename `PushReadsWorker` to `PushChangesWorker` (unique work `"push-changes"`), and make the factory map the old class name too. Verify the work-testing tests that a star while online enqueues the push, and that a queued old-name request runs.
-- [ ] 7.3 Update the wiring and background work sections of `doc/android.adoc`: the new stores and use cases in `AppContainer`, `PushChangesWorker`, `"push-changes"` and `StateChangePusher` in place of `PushReadsWorker`, `"push-reads"` and `ReadMarkPusher`, and `EntryRoute(itemId, list)` with the row and header deep links. Verify that it renders without warnings.
-- [ ] 7.2 Tests, then route `EntryRoute(itemId, list)`, and the widget deep links for row and header (design §10). Verify Robolectric navigation tests that Back from a row deep link leads to the app's list, and that a header deep link sets `appList`.
+- [x] 7.1 Tests, then wire the new stores, the use cases and `StateChangePusher` in `AppContainer`. Rename `PushReadsWorker` to `PushChangesWorker` (unique work `"push-changes"`), and make the factory map the old class name too. Verify the work-testing tests that a star while online enqueues the push, and that a queued old-name request runs.
+- [x] 7.3 Update the wiring and background work sections of `doc/android.adoc`: the new stores and use cases in `AppContainer`, `PushChangesWorker`, `"push-changes"` and `StateChangePusher` in place of `PushReadsWorker`, `"push-reads"` and `ReadMarkPusher`, and `EntryRoute(itemId, list)` with the row and header deep links. Verify that it renders without warnings.
+- [x] 7.2 Tests, then route `EntryRoute(itemId, list)`, and the widget deep links for row and header (design §10). Verify Robolectric navigation tests that Back from a row deep link leads to the app's list, and that a header deep link sets `appList`.
 
 ## 8. App UI (`:app`)
 

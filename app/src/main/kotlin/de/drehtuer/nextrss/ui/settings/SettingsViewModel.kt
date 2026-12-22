@@ -20,7 +20,7 @@ sealed interface LogoutDialog {
     data object Working : LogoutDialog
 
     /** The server could not be reached; logging out locally loses what :domain's Logout reported. */
-    data class Offline(val unsentReadMarks: Int, val passwordStillValid: Boolean) : LogoutDialog
+    data class Offline(val unsentChanges: Int, val passwordStillValid: Boolean) : LogoutDialog
 }
 
 data class SettingsState(
@@ -37,8 +37,18 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     val state: StateFlow<SettingsState> = combine(container.account.state, dialog) { account, dialog ->
         val credentials = account.credentials
-        SettingsState(credentials?.serverUrl, credentials?.loginName, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, dialog)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsState(null, null, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, null))
+        SettingsState(
+            credentials?.serverUrl,
+            credentials?.loginName,
+            BuildConfig.VERSION_NAME,
+            BuildConfig.VERSION_CODE,
+            dialog,
+        )
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        SettingsState(null, null, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, null),
+    )
 
     fun logoutRequested() {
         dialog.value = LogoutDialog.Confirm
@@ -57,7 +67,9 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             dialog.value = when (val result = container.logout(confirmed)) {
                 LogoutResult.LoggedOut -> null
-                is LogoutResult.NeedsConfirmation -> LogoutDialog.Offline(result.unsentReadMarks, result.passwordStillValid)
+                is LogoutResult.NeedsConfirmation -> result.run {
+                    LogoutDialog.Offline(unsentChanges, passwordStillValid)
+                }
             }
         }
     }

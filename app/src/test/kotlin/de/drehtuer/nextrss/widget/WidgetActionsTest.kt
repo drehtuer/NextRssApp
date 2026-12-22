@@ -5,19 +5,20 @@ import androidx.glance.action.actionParametersOf
 import androidx.work.WorkManager
 import de.drehtuer.nextrss.TestApplication
 import de.drehtuer.nextrss.awaitTrue
+import de.drehtuer.nextrss.domain.entry.EntryList
+import de.drehtuer.nextrss.domain.entry.ListTitle
 import de.drehtuer.nextrss.domain.entry.SyncPlan
 import de.drehtuer.nextrss.domain.entry.TestData.feed
 import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.domain.widget.WidgetState
 import de.drehtuer.nextrss.sync.SyncController
-import java.util.concurrent.atomic.AtomicInteger
-import kotlin.test.assertEquals
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -31,22 +32,23 @@ class WidgetActionsTest {
     private fun syncWork() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(SyncController.SYNC).get()
 
     @Test
-    fun `the refresh button enqueues the unique sync, once while it runs (Refresh pressed twice)`() = runBlocking<Unit> {
-        container.account.loggedIn(TestApplication.CREDENTIALS)
-        val gate = kotlinx.coroutines.CompletableDeferred<Unit>().also { app.news.gate = it }
+    fun `the refresh button enqueues the unique sync, once while it runs (Refresh pressed twice)`() =
+        runBlocking<Unit> {
+            container.account.loggedIn(TestApplication.CREDENTIALS)
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>().also { app.news.gate = it }
 
-        RefreshAction().onAction(app, glanceId, actionParametersOf())
-        awaitTrue { syncWork().singleOrNull()?.state == androidx.work.WorkInfo.State.RUNNING }
-        RefreshAction().onAction(app, glanceId, actionParametersOf())
+            RefreshAction().onAction(app, glanceId, actionParametersOf())
+            awaitTrue { syncWork().singleOrNull()?.state == androidx.work.WorkInfo.State.RUNNING }
+            RefreshAction().onAction(app, glanceId, actionParametersOf())
 
-        assertEquals(1, syncWork().size)
-        gate.complete(Unit)
-    }
+            assertEquals(1, syncWork().size)
+            gate.complete(Unit)
+        }
 
     @Test
     fun `the widget is redrawn whenever what it shows changes, and only then`() = runBlocking {
         val states = MutableStateFlow<WidgetState>(WidgetState.Loading)
-        val updates = AtomicInteger()
+        val updates = java.util.concurrent.atomic.AtomicInteger()
         val scope = CoroutineScope(Dispatchers.Default)
         scope.launch { WidgetUpdates.run(states) { updates.incrementAndGet() } }
 
@@ -54,7 +56,8 @@ class WidgetActionsTest {
         states.value = WidgetState.LoggedOut
         awaitTrue { updates.get() == 2 }
         states.value = WidgetState.LoggedOut
-        states.value = WidgetState.Entries(emptyList(), refreshing = false, failed = false)
+        states.value =
+            WidgetState.Entries(EntryList.DEFAULT, ListTitle.AllFeeds, emptyList(), refreshing = false, failed = false)
         awaitTrue { updates.get() == 3 }
         scope.cancel()
     }
@@ -71,7 +74,14 @@ class WidgetActionsTest {
 
         container.markRead(10)
 
-        awaitTrue { synchronized(seen) { seen.any { it is WidgetState.Entries && it.entries.map { e -> e.itemId } == listOf(11L) } } }
+        awaitTrue {
+            synchronized(seen) {
+                seen.any {
+                    it is WidgetState.Entries &&
+                        it.entries.map { e -> e.itemId } == listOf(11L)
+                }
+            }
+        }
         scope.cancel()
     }
 }

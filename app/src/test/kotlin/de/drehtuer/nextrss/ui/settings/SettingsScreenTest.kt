@@ -8,15 +8,15 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import de.drehtuer.nextrss.BuildConfig
 import de.drehtuer.nextrss.R
-import kotlin.test.assertEquals
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,26 +32,35 @@ class SettingsScreenTest {
     private val calls = mutableListOf<String>()
     private val opened = mutableListOf<String>()
 
-    private fun show(dialog: LogoutDialog? = null, serverUrl: String? = "https://cloud.example.org", loginName: String? = "reader") =
-        compose.setContent {
-            CompositionLocalProvider(
-                LocalUriHandler provides object : UriHandler {
-                    override fun openUri(uri: String) {
-                        opened += uri
-                    }
-                },
-            ) {
-                SettingsScreen(
-                    state = SettingsState(serverUrl, loginName, versionName = "0.1.0", versionCode = 1, dialog = dialog),
-                    onLogout = { calls += "logout" },
-                    onConfirmLogout = { calls += "confirm" },
-                    onConfirmOfflineLogout = { calls += "confirm offline" },
-                    onDismissDialog = { calls += "dismiss" },
-                    onLicenses = { calls += "licenses" },
-                    onBack = { calls += "back" },
-                )
-            }
+    private fun show(
+        dialog: LogoutDialog? = null,
+        serverUrl: String? = "https://cloud.example.org",
+        loginName: String? = "reader",
+    ) = compose.setContent {
+        CompositionLocalProvider(
+            LocalUriHandler provides object : UriHandler {
+                override fun openUri(uri: String) {
+                    opened += uri
+                }
+            },
+        ) {
+            SettingsScreen(
+                state = SettingsState(
+                    serverUrl,
+                    loginName,
+                    versionName = "0.1.0",
+                    versionCode = 1,
+                    dialog = dialog,
+                ),
+                onLogout = { calls += "logout" },
+                onConfirmLogout = { calls += "confirm" },
+                onConfirmOfflineLogout = { calls += "confirm offline" },
+                onDismissDialog = { calls += "dismiss" },
+                onLicenses = { calls += "licenses" },
+                onBack = { calls += "back" },
+            )
         }
+    }
 
     private fun text(id: Int) = compose.onNodeWithText(context.getString(id))
 
@@ -73,23 +82,28 @@ class SettingsScreenTest {
     fun `the confirmation logs out or cancels`() {
         show(LogoutDialog.Confirm)
         text(R.string.settings_logout_confirm_message).assertIsDisplayed()
-        compose.onNode(hasText(context.getString(R.string.settings_logout_confirm)) and hasAnyAncestor(isDialog())).performClick()
+        compose.onNode(
+            hasText(context.getString(R.string.settings_logout_confirm)) and hasAnyAncestor(isDialog()),
+        ).performClick()
         text(R.string.action_cancel).performClick()
         assertEquals(listOf("confirm", "dismiss"), calls)
     }
 
     @Test
-    fun `logging out offline warns about unsent read-marks and the password (User logs out while offline)`() {
-        show(LogoutDialog.Offline(unsentReadMarks = 3, passwordStillValid = true))
-        compose.onNodeWithText(context.resources.getQuantityString(R.plurals.settings_logout_offline_unsent, 3, 3), substring = true).assertIsDisplayed()
+    fun `logging out offline warns about unsent changes and the password (User logs out while offline)`() {
+        show(LogoutDialog.Offline(unsentChanges = 3, passwordStillValid = true))
+        compose.onNodeWithText(
+            context.resources.getQuantityString(R.plurals.settings_logout_offline_unsent, 3, 3),
+            substring = true,
+        ).assertIsDisplayed()
         text(R.string.settings_logout_offline_password).assertIsDisplayed()
         text(R.string.settings_logout_anyway).performClick()
         assertEquals(listOf("confirm offline"), calls)
     }
 
     @Test
-    fun `without unsent read-marks or a valid password, the offline warning leaves them out`() {
-        show(LogoutDialog.Offline(unsentReadMarks = 0, passwordStillValid = false))
+    fun `without unsent changes or a valid password, the offline warning leaves them out`() {
+        show(LogoutDialog.Offline(unsentChanges = 0, passwordStillValid = false))
         text(R.string.settings_logout_offline_password).assertDoesNotExist()
         text(R.string.settings_logout_offline).assertIsDisplayed()
     }
@@ -103,7 +117,9 @@ class SettingsScreenTest {
     @Test
     fun `the installed version is shown (Version shown)`() {
         show()
-        compose.onNodeWithText(context.getString(R.string.settings_version_value, "0.1.0", 1)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(
+            context.getString(R.string.settings_version_value, "0.1.0", 1),
+        ).performScrollTo().assertIsDisplayed()
     }
 
     @Test

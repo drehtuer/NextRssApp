@@ -8,7 +8,6 @@ import de.drehtuer.nextrss.domain.entry.SyncPlan
 import de.drehtuer.nextrss.domain.entry.TestData.feed
 import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.domain.service.ServiceError
-import kotlin.test.assertEquals
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -16,6 +15,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,7 +40,13 @@ class SettingsViewModelTest {
     fun `the account and the built version are shown`() {
         val state = awaitValue(SettingsViewModel(container).state) { it.serverUrl != null }
         assertEquals(
-            SettingsState(TestApplication.CREDENTIALS.serverUrl, TestApplication.CREDENTIALS.loginName, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, null),
+            SettingsState(
+                TestApplication.CREDENTIALS.serverUrl,
+                TestApplication.CREDENTIALS.loginName,
+                BuildConfig.VERSION_NAME,
+                BuildConfig.VERSION_CODE,
+                null,
+            ),
             state,
         )
     }
@@ -59,23 +65,25 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `offline, logout warns and only logs out locally when confirmed again (User logs out while offline)`() = runBlocking {
-        container.localStore.apply(SyncPlan(listOf(feed(1)), itemsToUpsert = listOf(item(10, 1))))
-        container.markRead(10)
-        app.server.failure = ServiceError.Connectivity
-        val vm = SettingsViewModel(container)
+    fun `offline, logout warns and only logs out locally when confirmed again (User logs out while offline)`() =
+        runBlocking {
+            container.localStore.apply(SyncPlan(listOf(feed(1)), itemsToUpsert = listOf(item(10, 1))))
+            container.markRead(10)
+            app.server.failure = ServiceError.Connectivity
+            val vm = SettingsViewModel(container)
 
-        vm.logoutRequested()
-        vm.logoutConfirmed()
+            vm.logoutRequested()
+            vm.logoutConfirmed()
 
-        assertEquals(LogoutDialog.Offline(unsentReadMarks = 1, passwordStillValid = true), awaitValue(vm.state) { it.dialog is LogoutDialog.Offline }.dialog)
-        assertEquals(AccountState.LoggedIn(TestApplication.CREDENTIALS), container.account.state.value)
+            val offline = awaitValue(vm.state) { it.dialog is LogoutDialog.Offline }.dialog
+            assertEquals(LogoutDialog.Offline(unsentChanges = 1, passwordStillValid = true), offline)
+            assertEquals(AccountState.LoggedIn(TestApplication.CREDENTIALS), container.account.state.value)
 
-        vm.offlineLogoutConfirmed()
+            vm.offlineLogoutConfirmed()
 
-        awaitValue(container.account.state) { it == AccountState.LoggedOut }
-        assertEquals(emptyList(), app.loginService.revoked)
-    }
+            awaitValue(container.account.state) { it == AccountState.LoggedOut }
+            assertEquals(emptyList<Any>(), app.loginService.revoked)
+        }
 
     @Test
     fun `dismissing a dialog keeps the account`() {

@@ -17,11 +17,13 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.test.core.app.ApplicationProvider
 import de.drehtuer.nextrss.R
+import de.drehtuer.nextrss.domain.entry.EntryList
 import de.drehtuer.nextrss.domain.entry.EntryListState
 import de.drehtuer.nextrss.domain.entry.EntrySummary
+import de.drehtuer.nextrss.domain.entry.ListTitle
 import de.drehtuer.nextrss.domain.sync.SyncProblem
 import de.drehtuer.nextrss.ui.theme.BannerTags
-import kotlin.test.assertEquals
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,25 +52,30 @@ class EntryListScreenTest {
 
     private fun text(id: Int) = compose.onNodeWithText(context.getString(id))
 
+    private fun summary(itemId: Long, title: String?, feedTitle: String, pubDate: Long) =
+        EntrySummary(itemId, title, feedTitle, pubDate, unread = true, starred = false)
+
     private fun listed(vararg entries: EntrySummary, refreshing: Boolean = false, problem: SyncProblem? = null) =
-        EntryListState(entries.toList(), refreshing, problem)
+        EntryListState(EntryList.DEFAULT, ListTitle.AllFeeds, entries.toList(), refreshing, problem)
 
     @Test
     fun `a row shows the entry title and the feed title (Row shows title and source)`() {
-        show(listed(EntrySummary(1, "Episode 42", "Example Comic", 100)))
+        show(listed(summary(1, "Episode 42", "Example Comic", 100)))
         compose.onNodeWithText("Episode 42").assertIsDisplayed()
         compose.onNodeWithText("Example Comic").assertIsDisplayed()
     }
 
     @Test
     fun `an entry without title shows a placeholder (Entry without title)`() {
-        show(listed(EntrySummary(1, null, "Example Comic", 100)))
+        show(listed(summary(1, null, "Example Comic", 100)))
         text(R.string.entry_untitled).assertIsDisplayed()
     }
 
     @Test
     fun `rows keep the given order (Entries from several feeds)`() {
-        show(listed(EntrySummary(3, "B 11:00", "B", 1100), EntrySummary(1, "A 10:00", "A", 1000), EntrySummary(2, "B 09:00", "B", 900)))
+        show(
+            listed(summary(3, "B 11:00", "B", 1100), summary(1, "A 10:00", "A", 1000), summary(2, "B 09:00", "B", 900)),
+        )
         val rows = compose.onAllNodesWithTag(EntryListTags.ROW).fetchSemanticsNodes()
         assertEquals(3, rows.size)
         compose.onAllNodesWithTag(EntryListTags.ROW)[0].assert(hasText("B 11:00"))
@@ -78,14 +85,14 @@ class EntryListScreenTest {
 
     @Test
     fun `tapping a row opens the entry (Tap opens entry)`() {
-        show(listed(EntrySummary(7, "Episode 42", "Example Comic", 100)))
+        show(listed(summary(7, "Episode 42", "Example Comic", 100)))
         compose.onNodeWithText("Episode 42").performClick()
         assertEquals(listOf("open 7"), calls)
     }
 
     @Test
     fun `pulling down refreshes (Pull-to-refresh starts sync)`() {
-        show(listed(EntrySummary(7, "Episode 42", "Example Comic", 100)))
+        show(listed(summary(7, "Episode 42", "Example Comic", 100)))
         compose.onNodeWithTag(EntryListTags.LIST).performTouchInput { swipeDown() }
         assertEquals(listOf("refresh"), calls)
     }
@@ -99,13 +106,13 @@ class EntryListScreenTest {
 
     @Test
     fun `a running sync shows the progress indicator`() {
-        show(listed(EntrySummary(7, "Episode 42", "Example Comic", 100), refreshing = true))
+        show(listed(summary(7, "Episode 42", "Example Comic", 100), refreshing = true))
         compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertExists()
     }
 
     @Test
     fun `no indicator while no sync runs`() {
-        show(listed(EntrySummary(7, "Episode 42", "Example Comic", 100)))
+        show(listed(summary(7, "Episode 42", "Example Comic", 100)))
         compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
     }
 
@@ -125,7 +132,7 @@ class EntryListScreenTest {
 
     @Test
     fun `an unreachable server is reported and the entries stay (No network)`() {
-        show(listed(EntrySummary(7, "Episode 42", "Example Comic", 100), problem = SyncProblem.UNREACHABLE))
+        show(listed(summary(7, "Episode 42", "Example Comic", 100), problem = SyncProblem.UNREACHABLE))
         text(R.string.error_unreachable).assertIsDisplayed()
         compose.onNodeWithText("Episode 42").assertIsDisplayed()
     }

@@ -9,19 +9,19 @@ import de.drehtuer.nextrss.container
 import de.drehtuer.nextrss.ui.theme.NextRssTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** The app's only activity; [NextRssNavigation] shows the screens. Widget rows open it with an [EntryIntents] intent. */
+/** The app's only activity; [NextRssNavigation] shows the screens. Widgets open it with [EntryIntents] intents. */
 class MainActivity : ComponentActivity() {
-    /** The entry a widget row asked to open, until the navigation has opened it. */
-    private val requestedEntry = MutableStateFlow<Long?>(null)
+    /** What the widget asked to show, until the navigation has shown it. */
+    private val deepLink = MutableStateFlow<DeepLink?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // After a configuration change the entry is already open.
-        if (savedInstanceState == null) requestedEntry.value = EntryIntents.itemId(intent)
+        // After a configuration change it is already shown.
+        if (savedInstanceState == null) deepLink.value = EntryIntents.parse(intent)
         setContent {
             NextRssTheme {
-                NextRssNavigation(container, requestedEntry, onEntryRequestHandled = { requestedEntry.value = null })
+                NextRssNavigation(container, deepLink, onDeepLinkHandled = { deepLink.value = null })
             }
         }
     }
@@ -29,6 +29,6 @@ class MainActivity : ComponentActivity() {
     public override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        EntryIntents.itemId(intent)?.let { requestedEntry.value = it }
+        EntryIntents.parse(intent)?.let { deepLink.value = it }
     }
 }

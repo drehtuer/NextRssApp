@@ -1,6 +1,10 @@
 package de.drehtuer.nextrss.sync
 
+import androidx.work.Constraints
 import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -11,14 +15,15 @@ import de.drehtuer.nextrss.domain.entry.SyncPlan
 import de.drehtuer.nextrss.domain.entry.TestData.feed
 import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.domain.service.ServiceError
+import de.drehtuer.nextrss.domain.sync.StateChange
+import de.drehtuer.nextrss.domain.sync.StateRequest
 import de.drehtuer.nextrss.domain.sync.SyncStatus
-import java.util.UUID
-import kotlin.test.assertEquals
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -47,7 +52,7 @@ class SyncControllerTest {
         assertEquals(1, infos(SyncController.SYNC).size)
         gate.complete(Unit)
         awaitTrue { infos(SyncController.SYNC).single().state == WorkInfo.State.SUCCEEDED }
-        assertEquals(listOf("feeds", "items"), app.server.requests)
+        assertEquals(TestApplication.SYNC_REQUESTS, app.server.requests)
     }
 
     @Test
@@ -56,7 +61,7 @@ class SyncControllerTest {
         controller.requestSync()
         awaitTrue { infos(SyncController.SYNC).single().state == WorkInfo.State.SUCCEEDED }
         controller.requestSync()
-        awaitTrue { app.server.requests == listOf("feeds", "items", "feeds", "items") }
+        awaitTrue { app.server.requests == TestApplication.SYNC_REQUESTS + TestApplication.SYNC_REQUESTS }
     }
 
     @Test
@@ -81,45 +86,90 @@ class SyncControllerTest {
         loggedIn()
         app.server.failure = ServiceError.Connectivity
         controller.requestSync()
-        assertEquals(SyncStatus.Failed(ServiceError.Connectivity), awaitValue(controller.status) { it is SyncStatus.Failed })
+        val failed = awaitValue(controller.status) { it is SyncStatus.Failed }
+        assertEquals(SyncStatus.Failed(ServiceError.Connectivity), failed)
 
         app.server.failure = null
         controller.requestSync()
         awaitValue(controller.status) { it == SyncStatus.Idle }
     }
 
-    @Test
-    fun `read-marks wait for the network, then are delivered (feed-sync Entry opened while online)`() = runBlocking {
+    /** Lets the queued push run, as if the network were connected, and waits until it is done. */
+    private fun runPush(name: String = SyncController.PUSH_CHANGES) {
+        val push = infos(name).single()
+        assertEquals(WorkInfo.State.ENQUEUED, push.state)
+        WorkManagerTestInitHelper.getTestDriver(app)!!.setAllConstraintsMet(push.id)
+        awaitTrue { infos(name).single().state == WorkInfo.State.SUCCEEDED }
+    }
+
+    private fun stored() = runBlocking {
         loggedIn()
         container.localStore.apply(SyncPlan(listOf(feed(1)), itemsToUpsert = listOf(item(10, 1))))
+    }
+
+    @Test
+    fun `a read waits for the network, then is delivered (feed-sync Entry opened while online)`() = runBlocking {
+        stored()
 
         container.markRead(10)
 
-        val push = infos(SyncController.PUSH_READS).single()
-        assertEquals(WorkInfo.State.ENQUEUED, push.state)
-        assertEquals(emptyList(), app.server.markedRead)
+        assertEquals(emptyList<StateRequest>(), app.server.stateRequests)
+        runPush()
+        assertEquals(listOf(StateRequest(StateChange.READ, listOf(10L))), app.server.stateRequests)
+    }
 
-        WorkManagerTestInitHelper.getTestDriver(app)!!.setAllConstraintsMet(push.id)
+    @Test
+    fun `a star while online is delivered promptly (feed-sync Entry starred while online)`() = runBlocking {
+        stored()
 
-        awaitTrue { infos(SyncController.PUSH_READS).single().state == WorkInfo.State.SUCCEEDED }
-        assertEquals(listOf(listOf(10L)), app.server.markedRead)
+        container.setStarred(10, true)
+
+        runPush()
+        assertEquals(listOf(StateRequest(StateChange.STAR, listOf(10L))), app.server.stateRequests)
+        assertEquals(emptyList<Any>(), container.localStore.all())
+    }
+
+    @Test
+    fun `a read-mark request the MVP queued still runs after the update`() = runBlocking {
+        stored()
+        // What the MVP queued: its worker class under its unique name, and the READ that the migration kept.
+        container.markRead(10)
+        controller.clear()
+        val request = OneTimeWorkRequestBuilder<PushReadsWorker>()
+            .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
+            .build()
+        workManager.enqueueUniqueWork(SyncController.LEGACY_PUSH_READS, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+
+        runPush(SyncController.LEGACY_PUSH_READS)
+        assertEquals(listOf(StateRequest(StateChange.READ, listOf(10L))), app.server.stateRequests)
     }
 
     @Test
     fun `clearing cancels and forgets all work`() {
-        controller.requestReadMarkPush()
+        controller.requestPush()
         controller.requestSync()
+        workManager.enqueueUniqueWork(
+            SyncController.LEGACY_PUSH_READS,
+            ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<PushReadsWorker>()
+                .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
+                .build(),
+        )
         awaitTrue { infos(SyncController.SYNC).single().state.isFinished }
 
         controller.clear()
 
-        awaitTrue { infos(SyncController.SYNC).isEmpty() && infos(SyncController.PUSH_READS).isEmpty() }
+        awaitTrue {
+            listOf(SyncController.SYNC, SyncController.PUSH_CHANGES, SyncController.LEGACY_PUSH_READS)
+                .all { infos(it).isEmpty() }
+        }
         assertEquals(SyncStatus.Idle, awaitValue(controller.status) { true })
     }
 
     @Test
     fun `each work state maps to a sync status`() {
-        fun status(state: WorkInfo.State, output: Data = Data.EMPTY) = WorkInfo(UUID.randomUUID(), state, emptySet(), output).toSyncStatus()
+        fun status(state: WorkInfo.State, output: Data = Data.EMPTY) =
+            WorkInfo(java.util.UUID.randomUUID(), state, emptySet(), output).toSyncStatus()
         assertEquals(SyncStatus.Idle, null.toSyncStatus())
         assertEquals(SyncStatus.Running, status(WorkInfo.State.ENQUEUED))
         assertEquals(SyncStatus.Running, status(WorkInfo.State.RUNNING))

@@ -6,21 +6,30 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import de.drehtuer.nextrss.domain.account.AccountState
 import de.drehtuer.nextrss.domain.account.LogoutResult
+import de.drehtuer.nextrss.domain.entry.EntryList
+import de.drehtuer.nextrss.domain.entry.EntrySource
+import de.drehtuer.nextrss.domain.entry.ListTitle
+import de.drehtuer.nextrss.domain.entry.StateFilter
 import de.drehtuer.nextrss.domain.entry.SyncPlan
 import de.drehtuer.nextrss.domain.entry.TestData.feed
+import de.drehtuer.nextrss.domain.entry.TestData.folder
 import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.domain.service.ServiceResult
+import de.drehtuer.nextrss.domain.settings.ReaderSettings
+import de.drehtuer.nextrss.domain.sync.StateChange
+import de.drehtuer.nextrss.domain.sync.StateRequest
 import de.drehtuer.nextrss.domain.sync.SyncResult
 import de.drehtuer.nextrss.domain.sync.SyncStatus
 import de.drehtuer.nextrss.domain.widget.WidgetState
 import de.drehtuer.nextrss.sync.SyncController
-import kotlin.test.assertEquals
-import kotlin.test.assertIs
-import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -33,23 +42,38 @@ class AppContainerTest {
 
     private fun syncInfos() = workManager.getWorkInfosForUniqueWork(SyncController.SYNC).get()
 
+    private fun pushInfos() = workManager.getWorkInfosForUniqueWork(SyncController.PUSH_CHANGES).get()
+
+    /** Feed 1 "Example Comic" in folder 5 "Comics" with unread 10, read 11 and starred 12; feed 2 with unread 20. */
+    private fun stored() = runBlocking {
+        container.account.loggedIn(TestApplication.CREDENTIALS)
+        container.localStore.apply(
+            SyncPlan(
+                listOf(feed(1, "Example Comic", folderId = 5), feed(2)),
+                itemsToUpsert = listOf(
+                    item(10, 1),
+                    item(11, 1, unread = false),
+                    item(12, 1, unread = false, starred = true),
+                    item(20, 2),
+                ),
+                foldersToUpsert = listOf(folder(5, "Comics")),
+            ),
+        )
+    }
+
     @Test
     fun `the real container builds all use cases`() {
         val real = AppContainer.create(ApplicationProvider.getApplicationContext<Context>())
         try {
-            assertNotNull(real.account)
-            assertNotNull(real.newsService)
-            assertNotNull(real.loginFlowService)
-            assertNotNull(real.readMarks)
-            assertNotNull(real.syncEngine)
-            assertNotNull(real.syncController)
-            assertNotNull(real.markRead)
-            assertNotNull(real.openEntry)
-            assertNotNull(real.loginStateMachine)
-            assertNotNull(real.logout)
-            assertNotNull(real.entryListState)
-            assertNotNull(real.widgetState)
-            assertIs<OkHttpClient>(real.imageHttpClient())
+            listOf(
+                real.account, real.localStore, real.settings, real.newsService, real.loginFlowService,
+                real.stateChanges, real.syncEngine, real.syncController, real.markRead, real.markUnread,
+                real.setStarred, real.loadEntry, real.loginStateMachine, real.logout, real.entryListState,
+                real.widgetState,
+            ).forEach(::assertNotNull)
+            assertTrue(real.imageHttpClient() is OkHttpClient)
+            // The settings file does not exist yet: the defaults.
+            assertEquals(ReaderSettings(), runBlocking { real.settings.settings.first() })
         } finally {
             real.scope.cancel()
         }
@@ -66,14 +90,14 @@ class AppContainerTest {
     @Test
     fun `logging in stores the credentials and starts the first sync (feed-sync Initial sync after login)`() {
         app.server.feeds = listOf(feed(1))
-        app.server.unread = listOf(item(10, 1))
+        app.server.items = listOf(item(10, 1))
 
         runBlocking { container.loggedIn(TestApplication.CREDENTIALS) }
 
         assertEquals(TestApplication.CREDENTIALS, app.credentialStore.stored)
         assertEquals(1, syncInfos().size)
         awaitTrue { syncInfos().single().state == WorkInfo.State.SUCCEEDED }
-        assertEquals(listOf("feeds", "items"), app.server.requests)
+        assertEquals(TestApplication.SYNC_REQUESTS, app.server.requests)
     }
 
     @Test
@@ -87,36 +111,139 @@ class AppContainerTest {
     @Test
     fun `a sync waits for the stored account and runs the sync engine`() = runBlocking {
         app.server.feeds = listOf(feed(1))
-        app.server.unread = listOf(item(10, 1))
+        app.server.items = listOf(item(10, 1))
         container.account.loggedIn(TestApplication.CREDENTIALS)
 
         assertEquals(SyncResult.Success, container.sync())
-        assertEquals(listOf(10L), awaitValue(container.entryListState) { it.entries.isNotEmpty() }.entries.map { it.itemId })
+        val state = awaitValue(container.entryListState) { it.entries.isNotEmpty() }
+        assertEquals(listOf(10L), state.entries.map { it.itemId })
+    }
+
+    @Test
+    fun `a sync resolves the remembered lists against the new feeds (Source that disappeared)`() = runBlocking {
+        app.server.feeds = listOf(feed(1))
+        container.account.loggedIn(TestApplication.CREDENTIALS)
+        app.settings.settings.value = ReaderSettings(appList = EntryList(StateFilter.STARRED, EntrySource.Feed(9)))
+
+        assertEquals(SyncResult.Success, container.sync())
+
+        assertEquals(EntryList(StateFilter.STARRED), app.settings.settings.value.appList)
     }
 
     @Test
     fun `marking an entry read queues its delivery`() = runBlocking {
-        container.account.loggedIn(TestApplication.CREDENTIALS)
-        container.localStore.apply(SyncPlan(listOf(feed(1)), itemsToUpsert = listOf(item(10, 1))))
+        stored()
 
         assertTrue(container.markRead(10))
 
-        val push = workManager.getWorkInfosForUniqueWork(SyncController.PUSH_READS).get().single()
-        assertEquals(WorkInfo.State.ENQUEUED, push.state)
-        assertEquals(ServiceResult.Success(Unit), container.deliverReadMarks())
-        assertEquals(listOf(listOf(10L)), app.server.markedRead)
+        assertEquals(WorkInfo.State.ENQUEUED, pushInfos().single().state)
+        assertEquals(ServiceResult.Success(Unit), container.deliverChanges())
+        assertEquals(listOf(StateRequest(StateChange.READ, listOf(10L))), app.server.stateRequests)
     }
 
     @Test
-    fun `logout clears the account, the local data and the work, and the widget shows the logged-out state`() = runBlocking {
+    fun `marking unread, starring and unstarring queue their delivery too`() = runBlocking {
+        stored()
+
+        assertTrue(container.markUnread(11))
+        assertTrue(container.setStarred(10, true))
+        assertTrue(container.setStarred(12, false))
+
+        // One push per change, appended to the unique work: the first waits for the network, the others for it.
+        assertEquals(
+            listOf(WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED, WorkInfo.State.BLOCKED),
+            pushInfos().map {
+                it.state
+            }.sorted(),
+        )
+        assertEquals(ServiceResult.Success(Unit), container.deliverChanges())
+        assertEquals(
+            listOf(
+                StateRequest(StateChange.UNREAD, listOf(11L)),
+                StateRequest(StateChange.STAR, listOf(10L)),
+                StateRequest(StateChange.UNSTAR, listOf(12L)),
+            ),
+            app.server.stateRequests,
+        )
+    }
+
+    @Test
+    fun `a change that changes nothing queues nothing`() = runBlocking {
+        stored()
+
+        assertEquals(false, container.markRead(11))
+        assertEquals(false, container.setStarred(99, true))
+
+        assertEquals(emptyList<WorkInfo>(), pushInfos())
+    }
+
+    @Test
+    fun `an entry is loaded with its blocks and follows its changes`() = runBlocking {
+        stored()
+
+        assertEquals(false, container.loadEntry(10).first()!!.entry.item.starred)
+        container.setStarred(10, true)
+
+        assertEquals(true, awaitValue(container.loadEntry(10)) { it!!.entry.item.starred }!!.entry.item.starred)
+        assertEquals(null, container.loadEntry(99).first())
+    }
+
+    @Test
+    fun `the entry list shows the remembered list with its title (Remembered list)`() = runBlocking {
+        stored()
+        val unread = awaitValue(container.entryListState) { it.entries.size == 2 }
+        assertEquals(listOf(20L, 10L), unread.entries.map { it.itemId })
+
+        val starred = EntryList(StateFilter.STARRED, EntrySource.Folder(5))
+        container.showList(starred)
+
+        assertEquals(starred, app.settings.settings.value.appList)
+        val state = awaitValue(container.entryListState) { it.list == starred }
+        assertEquals(ListTitle.Named("Comics"), state.title)
+        assertEquals(listOf(12L), state.entries.map { it.itemId })
+    }
+
+    @Test
+    fun `the shared widget shows all unread entries, whatever list the app shows`() = runBlocking {
+        stored()
+        container.showList(EntryList(StateFilter.READ))
+
+        val state = awaitValue(container.widgetState) { it is WidgetState.Entries && it.entries.size == 2 }
+        state as WidgetState.Entries
+        assertEquals(EntryList.DEFAULT, state.list)
+        assertEquals(ListTitle.AllFeeds, state.title)
+        assertEquals(listOf(20L, 10L), state.entries.map { it.itemId })
+    }
+
+    @Test
+    fun `a widget follows the list it is given (Header name)`() = runBlocking {
+        stored()
+        val lists = MutableStateFlow(EntryList(StateFilter.STARRED, EntrySource.Feed(1)))
+        val states = container.widgetState(lists)
+
+        val starred = awaitValue(states) { it is WidgetState.Entries } as WidgetState.Entries
+        assertEquals(ListTitle.Named("Example Comic"), starred.title)
+        assertEquals(listOf(12L), starred.entries.map { it.itemId })
+
+        lists.value = EntryList(StateFilter.UNREAD, EntrySource.Feed(2))
+        val unread = awaitValue(states) { it is WidgetState.Entries && it.list.source == EntrySource.Feed(2) }
+        assertEquals(listOf(20L), (unread as WidgetState.Entries).entries.map { it.itemId })
+    }
+
+    @Test
+    fun `logout clears the account, the local data, the lists and the work, the widget logs out`() = runBlocking {
         container.loggedIn(TestApplication.CREDENTIALS)
         awaitTrue { syncInfos().single().state == WorkInfo.State.SUCCEEDED }
+        container.showList(EntryList(StateFilter.STARRED))
 
         assertEquals(LogoutResult.LoggedOut, container.logout())
 
         assertEquals(AccountState.LoggedOut, container.account.state.value)
         assertEquals(null, app.credentialStore.stored)
         assertEquals(listOf(TestApplication.CREDENTIALS), app.loginService.revoked)
+        assertEquals(EntryList.DEFAULT, app.settings.settings.value.appList)
+        // The sync's resolution, the chosen list, and Logout's one reset: :app does not reset them again.
+        assertEquals(3, app.settings.updates)
         assertEquals(WidgetState.LoggedOut, awaitValue(container.widgetState) { it == WidgetState.LoggedOut })
         assertEquals(SyncStatus.Idle, awaitValue(container.syncController.status) { it == SyncStatus.Idle })
     }

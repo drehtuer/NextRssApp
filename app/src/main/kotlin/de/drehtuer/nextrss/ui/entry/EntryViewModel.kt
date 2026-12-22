@@ -3,13 +3,16 @@ package de.drehtuer.nextrss.ui.entry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.drehtuer.nextrss.AppContainer
+import de.drehtuer.nextrss.domain.entry.EntryList
+import de.drehtuer.nextrss.domain.entry.EntryPagerSession
 import de.drehtuer.nextrss.domain.entry.OpenedEntry
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 sealed interface EntryViewState {
     data object Loading : EntryViewState
@@ -21,18 +24,23 @@ sealed interface EntryViewState {
 }
 
 /**
- * Opens the entry once, with :domain's OpenEntry, which also marks it read. The ViewModel keeps the opened entry, so
- * it stays readable after it has left the unread entries (entry-view "Mark read on open").
+ * One entry of [list], opened at [itemId]. The entry comes from :domain's LoadEntry and stays readable after it has
+ * left the list; it follows changes such as a star. Whether it is marked read is decided by an [EntryPagerSession] over
+ * [list], which settles once on the opened entry (entry-view "Mark read on open"). The pager of task 8.2 replaces this
+ * single page and keeps the session in the `SavedStateHandle`.
  */
-class EntryViewModel(container: AppContainer, itemId: Long) : ViewModel() {
-    private val mutableState = MutableStateFlow<EntryViewState>(EntryViewState.Loading)
-    val state: StateFlow<EntryViewState> = mutableState.asStateFlow()
+class EntryViewModel(container: AppContainer, itemId: Long, list: EntryList) : ViewModel() {
+    val state: StateFlow<EntryViewState> = container.loadEntry(itemId)
+        .map { opened -> opened?.let(EntryViewState::Shown) ?: EntryViewState.Missing }
+        // Parsing the body is CPU work.
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, EntryViewState.Loading)
 
     init {
         viewModelScope.launch {
-            // Parsing the body is CPU work.
-            val opened = withContext(Dispatchers.Default) { container.openEntry(itemId) }
-            mutableState.value = opened?.let(EntryViewState::Shown) ?: EntryViewState.Missing
+            val session =
+                EntryPagerSession.open(container.localStore, list, itemId, container.markRead, container.markUnread)
+            session.onSettled(session.snapshot.startPage)
         }
     }
 }

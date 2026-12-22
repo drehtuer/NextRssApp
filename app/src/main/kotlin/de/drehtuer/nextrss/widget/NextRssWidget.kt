@@ -13,16 +13,17 @@ import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.CircularProgressIndicator
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
@@ -39,16 +40,15 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.material3.ColorProviders
 import androidx.glance.semantics.semantics
 import androidx.glance.semantics.testTag
-import androidx.glance.material3.ColorProviders
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import de.drehtuer.nextrss.R
 import de.drehtuer.nextrss.container
-import de.drehtuer.nextrss.domain.entry.EntrySummary
 import de.drehtuer.nextrss.domain.widget.WidgetState
 import de.drehtuer.nextrss.ui.EntryIntents
 import de.drehtuer.nextrss.ui.MainActivity
@@ -57,7 +57,7 @@ import de.drehtuer.nextrss.ui.theme.LightColors
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-/** The home-screen widget (design.md §10): the same unread entries and sync status as the entry list. */
+/** The home-screen widget (design.md §10): all unread entries, with the same sync status as the entry list. */
 class NextRssWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val states = context.container.widgetState
@@ -108,7 +108,7 @@ fun WidgetContent(state: WidgetState) {
         when (state) {
             WidgetState.Loading -> Unit
             WidgetState.LoggedOut -> LoggedOut()
-            is WidgetState.Entries -> if (state.entries.isEmpty()) NothingUnread() else Entries(state.entries)
+            is WidgetState.Entries -> if (state.entries.isEmpty()) NothingUnread() else Entries(state)
         }
     }
 }
@@ -121,7 +121,7 @@ private fun Header(state: WidgetState) {
             context.getString(R.string.app_name),
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Medium),
             maxLines = 1,
-            modifier = GlanceModifier.defaultWeight().padding(start = 8.dp).clickable(actionStartActivity<MainActivity>()),
+            modifier = GlanceModifier.defaultWeight().padding(start = 8.dp).clickable(openApp(context, state)),
         )
         if (state is WidgetState.Entries) {
             if (state.failed) {
@@ -136,7 +136,12 @@ private fun Header(state: WidgetState) {
             }
             if (state.refreshing) {
                 Box(GlanceModifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(GlanceModifier.size(18.dp).semantics { testTag = WidgetTags.PROGRESS }, color = GlanceTheme.colors.primary)
+                    CircularProgressIndicator(
+                        GlanceModifier.size(18.dp).semantics {
+                            testTag = WidgetTags.PROGRESS
+                        },
+                        color = GlanceTheme.colors.primary,
+                    )
                 }
             } else {
                 Image(
@@ -150,21 +155,35 @@ private fun Header(state: WidgetState) {
     }
 }
 
+/** The header opens the widget's list in the app (home-widget "Open the list from the header"), or just the app. */
+private fun openApp(context: Context, state: WidgetState): Action = when (state) {
+    is WidgetState.Entries -> actionStartActivity(EntryIntents.showList(context, state.list))
+    WidgetState.Loading, WidgetState.LoggedOut -> actionStartActivity<MainActivity>()
+}
+
 @Composable
-private fun Entries(entries: List<EntrySummary>) {
+private fun Entries(state: WidgetState.Entries) {
     val context = LocalContext.current
     LazyColumn(GlanceModifier.fillMaxSize().semantics { testTag = WidgetTags.LIST }) {
-        items(entries, itemId = { it.itemId }) { entry ->
+        items(state.entries, itemId = { it.itemId }) { entry ->
             Box(GlanceModifier.fillMaxWidth().padding(bottom = 4.dp)) {
                 Column(
-                    GlanceModifier.fillMaxWidth().background(RowColor).cornerRadius(12.dp).padding(horizontal = 12.dp, vertical = 10.dp)
-                        .clickable(actionStartActivity(EntryIntents.open(context, entry.itemId)))
+                    GlanceModifier.fillMaxWidth().background(
+                        RowColor,
+                    ).cornerRadius(12.dp).padding(horizontal = 12.dp, vertical = 10.dp)
+                        .clickable(actionStartActivity(EntryIntents.open(context, entry.itemId, state.list)))
                         .semantics { testTag = WidgetTags.row(entry.itemId) },
                 ) {
                     Text(
                         entry.title ?: context.getString(R.string.entry_untitled),
                         style = TextStyle(
-                            color = if (entry.title == null) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.onSurface,
+                            color = if (entry.title ==
+                                null
+                            ) {
+                                GlanceTheme.colors.onSurfaceVariant
+                            } else {
+                                GlanceTheme.colors.onSurface
+                            },
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                         ),
@@ -187,7 +206,11 @@ private fun NothingUnread() {
     Box(GlanceModifier.fillMaxSize().padding(bottom = 24.dp), contentAlignment = Alignment.Center) {
         Text(
             LocalContext.current.getString(R.string.entries_empty),
-            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 14.sp, textAlign = TextAlign.Center),
+            style = TextStyle(
+                color = GlanceTheme.colors.onSurfaceVariant,
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+            ),
         )
     }
 }
@@ -196,7 +219,11 @@ private fun NothingUnread() {
 @Composable
 private fun LoggedOut() {
     Column(
-        GlanceModifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 24.dp).clickable(actionStartActivity<MainActivity>())
+        GlanceModifier.fillMaxSize().padding(
+            start = 12.dp,
+            end = 12.dp,
+            bottom = 24.dp,
+        ).clickable(actionStartActivity<MainActivity>())
             .semantics { testTag = WidgetTags.LOGGED_OUT },
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally,
