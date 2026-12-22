@@ -76,21 +76,35 @@ object EntryListTags {
 
 /** What the entry list asks for; each callback only reports the user's input. */
 interface EntryListActions {
-    fun onRefresh() {}
+    fun onRefresh() {
+        // Ignored by default: a test or preview implements only the callbacks it needs.
+    }
 
-    fun onOpen(itemId: Long) {}
+    fun onOpen(itemId: Long) {
+        // Ignored by default: a test or preview implements only the callbacks it needs.
+    }
 
-    fun onSettings() {}
+    fun onSettings() {
+        // Ignored by default: a test or preview implements only the callbacks it needs.
+    }
 
-    fun onReconnect() {}
+    fun onReconnect() {
+        // Ignored by default: a test or preview implements only the callbacks it needs.
+    }
 
-    fun onEntryMissingShown() {}
+    fun onEntryMissingShown() {
+        // Ignored by default: a test or preview implements only the callbacks it needs.
+    }
 
     /** A source was chosen in the drawer. */
-    fun onSource(source: EntrySource) {}
+    fun onSource(source: EntrySource) {
+        // Ignored by default: a test or preview implements only the callbacks it needs.
+    }
 
     /** A state filter was chosen in the filter control. */
-    fun onFilter(filter: StateFilter) {}
+    fun onFilter(filter: StateFilter) {
+        // Ignored by default: a test or preview implements only the callbacks it needs.
+    }
 }
 
 /**

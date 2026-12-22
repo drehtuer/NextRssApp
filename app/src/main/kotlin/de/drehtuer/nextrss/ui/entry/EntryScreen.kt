@@ -45,22 +45,34 @@ object EntryTags {
 
 /** What the entry view asks for; each callback only reports the user's input or the pager's position. */
 interface EntryViewActions {
-    fun onBack() {}
+    fun onBack() {
+        // Ignored by default: a test or preview implements only the callbacks it needs.
+    }
 
     /** The entry the view was opened at is not stored (home-widget "Entry no longer available"). */
-    fun onMissing() {}
+    fun onMissing() {
+        // Ignored by default: a test or preview implements only the callbacks it needs.
+    }
 
     /** The pager settled on [page] (entry-view "Mark read on open"). */
-    fun onSettled(page: Int) {}
+    fun onSettled(page: Int) {
+        // Ignored by default: a test or preview implements only the callbacks it needs.
+    }
 
     /** The star of [itemId] was switched to [starred] (entry-view "Star and unstar"). */
-    fun onStar(itemId: Long, starred: Boolean) {}
+    fun onStar(itemId: Long, starred: Boolean) {
+        // Ignored by default: a test or preview implements only the callbacks it needs.
+    }
 
     /** "Mark unread" was chosen for [itemId] (entry-view "Mark unread"). */
-    fun onMarkUnread(itemId: Long) {}
+    fun onMarkUnread(itemId: Long) {
+        // Ignored by default: a test or preview implements only the callbacks it needs.
+    }
 
     /** The immersive reading mode toggle, a tap on the content or a scroll (entry-view "Immersive reading mode"). */
-    fun onImmersive(event: ImmersiveEvent) {}
+    fun onImmersive(event: ImmersiveEvent) {
+        // Ignored by default: a test or preview implements only the callbacks it needs.
+    }
 }
 
 /**
