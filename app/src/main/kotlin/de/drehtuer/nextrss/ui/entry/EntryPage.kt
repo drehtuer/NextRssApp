@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.SubcomposeAsyncImage
@@ -74,10 +75,10 @@ internal fun Gone(modifier: Modifier) {
 }
 
 @Composable
-internal fun Content(opened: OpenedEntry, imageLoader: ImageLoader, modifier: Modifier) {
+internal fun Content(opened: OpenedEntry, imageLoader: ImageLoader, modifier: Modifier, top: Dp = 0.dp) {
     LazyColumn(
         modifier = modifier.fillMaxSize().testTag(EntryTags.CONTENT),
-        contentPadding = PaddingValues(start = ReadingPadding, end = ReadingPadding, top = 8.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(start = ReadingPadding, end = ReadingPadding, top = top + 8.dp, bottom = 32.dp),
     ) {
         item { Header(opened) }
         itemsIndexed(opened.blocks) { index, block ->

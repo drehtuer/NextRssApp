@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -35,6 +36,7 @@ import de.drehtuer.nextrss.domain.entry.OpenedEntry
 import de.drehtuer.nextrss.domain.entry.PagerSnapshot
 import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.ui.theme.ReadingPadding
+import de.drehtuer.nextrss.ui.theme.TopBarHeight
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -166,6 +168,20 @@ class EntryImmersiveTest {
         compose.waitForIdle()
 
         assertTrue(barsVisible())
+    }
+
+    @Test
+    fun `shown after a tap, the top bar leaves the feed and title clear and the content does not move`() {
+        show(ImmersiveState.HIDDEN)
+        val hidden = compose.onNodeWithText("Example Comic").getBoundsInRoot().top
+
+        state = ImmersiveState.SHOWN
+        compose.waitForIdle()
+
+        val feed = compose.onNodeWithText("Example Comic").getBoundsInRoot().top
+        assertEquals(hidden, feed)
+        // Robolectric lays out no system bars, so the top bar ends at its own height.
+        assertTrue("feed name at $feed lies under the top bar", feed >= TopBarHeight)
     }
 
     @Test

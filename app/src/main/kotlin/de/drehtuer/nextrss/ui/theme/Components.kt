@@ -47,7 +47,7 @@ fun NextRssTopBar(
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         navigationIcon = navigationIcon,
         actions = actions,
-        expandedHeight = 64.dp,
+        expandedHeight = TopBarHeight,
         scrollBehavior = scrollBehavior,
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = colors.surface,
@@ -149,3 +149,6 @@ fun SettingsRow(headline: String, modifier: Modifier = Modifier, value: String? 
         trailing?.let { Icon(painterResource(it), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
+
+/** The height of [NextRssTopBar] below the status bar. */
+val TopBarHeight = 64.dp

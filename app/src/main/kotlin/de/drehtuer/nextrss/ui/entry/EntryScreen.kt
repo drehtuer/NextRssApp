@@ -28,10 +28,13 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import de.drehtuer.nextrss.domain.entry.ImmersiveEvent
 import de.drehtuer.nextrss.domain.entry.ImmersiveState
+import de.drehtuer.nextrss.domain.entry.OpenedEntry
 import de.drehtuer.nextrss.domain.entry.PagerSnapshot
+import de.drehtuer.nextrss.ui.theme.TopBarHeight
 
 object EntryTags {
     const val PAGER = "entry-pager"
@@ -82,7 +85,8 @@ interface EntryViewActions {
  * The top bar's actions apply to the entry of the current page.
  *
  * In [immersive] reading mode the top bar and the system bars are hidden, and while they are shown after a tap, the
- * top bar lies over the content, so the content does not move. The side margins stay.
+ * top bar lies over the content, so the content does not move. The content starts a top bar's height lower, so the
+ * shown top bar leaves the feed name and the title clear. The side margins stay.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -119,7 +123,12 @@ fun EntryScreen(
                 beyondViewportPageCount = 0,
                 key = { pages.itemIds[it] },
                 modifier = Modifier.fillMaxSize().padding(insets).testTag(EntryTags.PAGER),
-            ) { page -> Page(pages.itemIds[page], page == pages.startPage, pageState, imageLoader, actions) }
+            ) { page ->
+                val top = if (immersive.immersive) TopBarHeight else 0.dp
+                Page(pages.itemIds[page], page == pages.startPage, pageState, actions) { opened, modifier ->
+                    Content(opened, imageLoader, modifier, top)
+                }
+            }
         }
         if (immersive == ImmersiveState.SHOWN) TopBar(current, immersive, scroll, actions)
     }
@@ -135,15 +144,16 @@ private class HideOnScroll(private val actions: EntryViewActions) : NestedScroll
 
 /**
  * The page of [itemId]. The entry the view was opened at ([isStart]) leaves with a message when it is missing; an
- * entry gone while swiping says so on its page. A tap outside links and images is reported for the immersive mode.
+ * entry gone while swiping says so on its page; a stored entry is shown by [content]. A tap outside links and images
+ * is reported for the immersive mode.
  */
 @Composable
 private fun Page(
     itemId: Long,
     isStart: Boolean,
     pageState: @Composable (itemId: Long) -> EntryViewState,
-    imageLoader: ImageLoader,
     actions: EntryViewActions,
+    content: @Composable (OpenedEntry, Modifier) -> Unit,
 ) {
     // Links, images and buttons consume their own taps first; any other tap reaches this one.
     val taps = Modifier.pointerInput(actions) { detectTapGestures { actions.onImmersive(ImmersiveEvent.TAP_CONTENT) } }
@@ -155,6 +165,6 @@ private fun Page(
         } else {
             Gone(taps)
         }
-        is EntryViewState.Shown -> Content(state.entry, imageLoader, taps)
+        is EntryViewState.Shown -> content(state.entry, taps)
     }
 }

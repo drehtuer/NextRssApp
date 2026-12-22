@@ -457,8 +457,9 @@ nothing happens.
 before the pages are shown, and stores the preference when the toggle changes it. The toggle is the "Immersive
 reading" item of the overflow menu, checked while it is on. In `HIDDEN` the top bar is left out and the system bars
 are hidden; in `SHOWN` the top bar is drawn over the content, so the text does not move when it comes and goes.
-Without the top bar the content keeps clear of the camera cutout (`WindowInsets.displayCutout`), and the side margins
-stay.
+While immersive, the content starts a top bar's height (`TopBarHeight`) lower, so the bar shown after a tap leaves the
+feed name and the title clear; the space scrolls away with the content. Without the top bar the content keeps clear
+of the camera cutout (`WindowInsets.displayCutout`), and the side margins stay.
 * `SystemBarsEffect` maps `ImmersiveState.controlsVisible` onto the window's `WindowInsetsControllerCompat`: `show` or
 `hide` of `systemBars()` with `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`, so a swipe from an edge brings the bars back for
 a moment and the edge back gesture keeps working. When the entry view leaves the composition, the effect shows the
