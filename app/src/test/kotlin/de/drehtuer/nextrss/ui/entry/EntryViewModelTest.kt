@@ -7,12 +7,15 @@ import de.drehtuer.nextrss.awaitTrue
 import de.drehtuer.nextrss.awaitValue
 import de.drehtuer.nextrss.domain.entry.EntryList
 import de.drehtuer.nextrss.domain.entry.EntrySource
+import de.drehtuer.nextrss.domain.entry.ImmersiveEvent
+import de.drehtuer.nextrss.domain.entry.ImmersiveState
 import de.drehtuer.nextrss.domain.entry.Item
 import de.drehtuer.nextrss.domain.entry.PagerSnapshot
 import de.drehtuer.nextrss.domain.entry.StateFilter
 import de.drehtuer.nextrss.domain.entry.SyncPlan
 import de.drehtuer.nextrss.domain.entry.TestData.feed
 import de.drehtuer.nextrss.domain.entry.TestData.item
+import de.drehtuer.nextrss.domain.settings.ReaderSettings
 import de.drehtuer.nextrss.sync.SyncController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -217,5 +220,52 @@ class EntryViewModelTest {
 
         vm.setStarred(10, false)
         awaitTrue { runBlocking { container.localStore.entryIds(starred) } == listOf(20L) }
+    }
+
+    @Test
+    fun `immersive mode starts off when the preference is off`() {
+        stored()
+        val vm = open(10)
+        pages(vm)
+        assertEquals(ImmersiveState.OFF, vm.immersive.value)
+    }
+
+    @Test
+    fun `immersive mode starts hidden when the preference is on (App restarted)`() {
+        stored()
+        app.settings.settings.value = ReaderSettings(immersive = true)
+        val vm = open(10)
+        pages(vm)
+        assertEquals(ImmersiveState.HIDDEN, vm.immersive.value)
+    }
+
+    @Test
+    fun `toggling immersive mode stores the preference (Turn immersive mode on, Turn immersive mode off)`() {
+        stored()
+        val vm = open(10)
+        pages(vm)
+
+        vm.onImmersive(ImmersiveEvent.TOGGLE)
+        assertEquals(ImmersiveState.HIDDEN, vm.immersive.value)
+        awaitValue(app.settings.settings) { it.immersive }
+
+        vm.onImmersive(ImmersiveEvent.TOGGLE)
+        assertEquals(ImmersiveState.OFF, vm.immersive.value)
+        awaitValue(app.settings.settings) { !it.immersive }
+    }
+
+    @Test
+    fun `a tap shows the controls and a scroll hides them, without touching the preference (Show the controls)`() {
+        stored()
+        app.settings.settings.value = ReaderSettings(immersive = true)
+        val vm = open(10)
+        pages(vm)
+        val updates = app.settings.updates
+
+        vm.onImmersive(ImmersiveEvent.TAP_CONTENT)
+        assertEquals(ImmersiveState.SHOWN, vm.immersive.value)
+        vm.onImmersive(ImmersiveEvent.SCROLL)
+        assertEquals(ImmersiveState.HIDDEN, vm.immersive.value)
+        assertEquals(updates, app.settings.updates)
     }
 }

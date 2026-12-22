@@ -26,6 +26,7 @@ import de.drehtuer.nextrss.domain.account.AccountState
 import de.drehtuer.nextrss.domain.account.serverUrl
 import de.drehtuer.nextrss.domain.entry.EntryList
 import de.drehtuer.nextrss.domain.entry.EntrySource
+import de.drehtuer.nextrss.domain.entry.ImmersiveEvent
 import de.drehtuer.nextrss.domain.entry.StateFilter
 import de.drehtuer.nextrss.domain.login.LoginEvent
 import de.drehtuer.nextrss.ui.entries.EntryListActions
@@ -153,6 +154,7 @@ private fun NavGraphBuilder.entryScreen(container: AppContainer, nav: NavHostCon
         val route = entry.toRoute<EntryRoute>()
         val vm = viewModel { EntryViewModel(container, createSavedStateHandle(), route.itemId, route.list) }
         val pages by vm.pages.collectAsStateWithLifecycle()
+        val immersive by vm.immersive.collectAsStateWithLifecycle()
         EntryScreen(
             pages = pages,
             pageState = { itemId -> vm.page(itemId).collectAsStateWithLifecycle().value },
@@ -172,7 +174,10 @@ private fun NavGraphBuilder.entryScreen(container: AppContainer, nav: NavHostCon
                 override fun onStar(itemId: Long, starred: Boolean) = vm.setStarred(itemId, starred)
 
                 override fun onMarkUnread(itemId: Long) = vm.markUnread(itemId)
+
+                override fun onImmersive(event: ImmersiveEvent) = vm.onImmersive(event)
             },
+            immersive = immersive,
         )
     }
 }

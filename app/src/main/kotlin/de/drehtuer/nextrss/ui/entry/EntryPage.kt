@@ -1,6 +1,8 @@
 package de.drehtuer.nextrss.ui.entry
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
@@ -59,8 +62,8 @@ internal fun Progress(modifier: Modifier) {
 }
 
 @Composable
-internal fun Gone() {
-    Box(Modifier.fillMaxSize().padding(horizontal = ReadingPadding), contentAlignment = Alignment.Center) {
+internal fun Gone(modifier: Modifier) {
+    Box(modifier.fillMaxSize().padding(horizontal = ReadingPadding), contentAlignment = Alignment.Center) {
         Text(
             stringResource(R.string.entry_missing),
             style = MaterialTheme.typography.bodyLarge,
@@ -205,7 +208,10 @@ private fun Image(block: ContentBlock.Image, imageLoader: ImageLoader, modifier:
         contentDescription = block.alt,
         imageLoader = imageLoader,
         contentScale = ContentScale.FillWidth,
-        modifier = modifier.fillMaxWidth().clip(shape),
+        // An image takes its taps, so they do not show or hide the controls in immersive mode.
+        modifier = modifier.fillMaxWidth().clip(shape).pointerInput(Unit) {
+            awaitEachGesture { awaitFirstDown().consume() }
+        },
         loading = {
             Box(
                 Modifier.fillMaxWidth().height(

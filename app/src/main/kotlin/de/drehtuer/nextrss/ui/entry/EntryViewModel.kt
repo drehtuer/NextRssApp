@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import de.drehtuer.nextrss.AppContainer
 import de.drehtuer.nextrss.domain.entry.EntryList
 import de.drehtuer.nextrss.domain.entry.EntryPagerSession
+import de.drehtuer.nextrss.domain.entry.ImmersiveEvent
+import de.drehtuer.nextrss.domain.entry.ImmersiveMode
+import de.drehtuer.nextrss.domain.entry.ImmersiveState
 import de.drehtuer.nextrss.domain.entry.OpenedEntry
 import de.drehtuer.nextrss.domain.entry.PagerSnapshot
 import kotlinx.coroutines.CompletableDeferred
@@ -14,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -32,7 +36,8 @@ sealed interface EntryViewState {
 
 /**
  * The entry view: a pager over the entries of [list], opened at [itemId] (design.md §7). It translates between the UI
- * and ``:domain``'s [EntryPagerSession], which takes the pages once and decides what is marked read. The session's
+ * and ``:domain``'s [EntryPagerSession], which takes the pages once and decides what is marked read, and
+ * [ImmersiveMode], which starts from the stored preference. The session's
  * snapshot and the entries kept unread are kept in [saved], so after a process death the pages are the same and a kept
  * entry is not marked read again.
  */
@@ -44,13 +49,18 @@ class EntryViewModel(
 ) : ViewModel() {
     private val session = CompletableDeferred<EntryPagerSession>()
     private val snapshot = MutableStateFlow<PagerSnapshot?>(null)
+    private val immersiveState = MutableStateFlow(ImmersiveState.OFF)
     private val pageStates = mutableMapOf<Long, StateFlow<EntryViewState>>()
 
-    /** The pages, null until they are taken. */
+    /** The pages, null until they are taken; [immersive] has its start state by then. */
     val pages: StateFlow<PagerSnapshot?> = snapshot.asStateFlow()
+
+    /** The immersive reading mode (entry-view "Immersive reading mode"). */
+    val immersive: StateFlow<ImmersiveState> = immersiveState.asStateFlow()
 
     init {
         viewModelScope.launch {
+            immersiveState.value = ImmersiveMode.start(container.settings.settings.first().immersive)
             val opened = restore() ?: EntryPagerSession.open(
                 container.localStore,
                 list,
@@ -90,6 +100,15 @@ class EntryViewModel(
     /** Stars or unstars [itemId] (entry-view "Star and unstar"). */
     fun setStarred(itemId: Long, starred: Boolean) {
         change { container.setStarred(itemId, starred) }
+    }
+
+    /** Runs [event] through ``:domain``'s [ImmersiveMode] and stores the preference when it changes. */
+    fun onImmersive(event: ImmersiveEvent) {
+        val transition = ImmersiveMode.transition(immersiveState.value, event)
+        immersiveState.value = transition.state
+        transition.preference?.let { on ->
+            container.scope.launch { container.settings.update { it.copy(immersive = on) } }
+        }
     }
 
     /**

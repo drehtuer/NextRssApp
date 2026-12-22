@@ -16,17 +16,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import de.drehtuer.nextrss.R
+import de.drehtuer.nextrss.domain.entry.ImmersiveEvent
+import de.drehtuer.nextrss.domain.entry.ImmersiveState
 import de.drehtuer.nextrss.domain.entry.Item
 import de.drehtuer.nextrss.ui.theme.NextRssTopBar
 
-/** Back, and the actions on [item] once it is shown. */
+/** Back, and the actions on [item] once it is shown; [immersive] is the state of the reading mode toggle. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun TopBar(item: Item?, scroll: TopAppBarScrollBehavior, actions: EntryViewActions) {
+internal fun TopBar(
+    item: Item?,
+    immersive: ImmersiveState,
+    scroll: TopAppBarScrollBehavior,
+    actions: EntryViewActions,
+) {
     NextRssTopBar(
         title = "",
         scrollBehavior = scroll,
@@ -38,16 +49,16 @@ internal fun TopBar(item: Item?, scroll: TopAppBarScrollBehavior, actions: Entry
                 )
             }
         },
-        actions = { item?.let { EntryActions(it, actions) } },
+        actions = { item?.let { EntryActions(it, immersive, actions) } },
     )
 }
 
 /**
- * Star and open in browser in the bar; mark unread and share in the overflow menu. Open in browser and share are left
- * out when the entry has no link (entry-view "Open in browser", "Share").
+ * Star and open in browser in the bar; mark unread, share and the immersive reading mode in the overflow menu. Open in
+ * browser and share are left out when the entry has no link (entry-view "Open in browser", "Share").
  */
 @Composable
-private fun EntryActions(item: Item, actions: EntryViewActions) {
+private fun EntryActions(item: Item, immersive: ImmersiveState, actions: EntryViewActions) {
     val context = LocalContext.current
     IconToggleButton(checked = item.starred, onCheckedChange = { actions.onStar(item.id, it) }) {
         Icon(
@@ -82,16 +93,34 @@ private fun EntryActions(item: Item, actions: EntryViewActions) {
                     EntryLinks.start(context, EntryLinks.share(item.title, url))
                 }
             }
+            val icon = if (immersive.immersive) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen
+            MenuItem(R.string.entry_immersive, icon, checked = immersive.immersive) {
+                menu = false
+                actions.onImmersive(ImmersiveEvent.TOGGLE)
+            }
         }
     }
 }
 
+/** A menu item; one that is [checked] on or off shows a checkmark while on and says so to screen readers. */
 @Composable
-private fun MenuItem(@StringRes text: Int, @DrawableRes icon: Int, enabled: Boolean = true, onClick: () -> Unit) {
+private fun MenuItem(
+    @StringRes text: Int,
+    @DrawableRes icon: Int,
+    enabled: Boolean = true,
+    checked: Boolean? = null,
+    onClick: () -> Unit,
+) {
     DropdownMenuItem(
         text = { Text(stringResource(text)) },
         leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+        trailingIcon = if (checked == true) {
+            { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
+        } else {
+            null
+        },
         enabled = enabled,
         onClick = onClick,
+        modifier = if (checked == null) Modifier else Modifier.semantics { toggleableState = ToggleableState(checked) },
     )
 }

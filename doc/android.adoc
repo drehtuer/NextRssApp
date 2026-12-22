@@ -432,6 +432,20 @@ calls `EntryPagerSession.onMarkUnread`, and "Share", which starts the `Intent.cr
 (`text/plain`, the title and the link on two lines in `EXTRA_TEXT`, the title in `EXTRA_SUBJECT` and `EXTRA_TITLE`;
 `EntryLinks`). Open in browser and share are left out when the entry has no link. Without an app for an intent
 nothing happens.
+* Immersive reading mode: `EntryViewModel` runs ``:domain``'s `ImmersiveMode`, starting from `settings.immersive`
+before the pages are shown, and stores the preference when the toggle changes it. The toggle is the "Immersive
+reading" item of the overflow menu, checked while it is on. In `HIDDEN` the top bar is left out and the system bars
+are hidden; in `SHOWN` the top bar is drawn over the content, so the text does not move when it comes and goes.
+Without the top bar the content keeps clear of the camera cutout (`WindowInsets.displayCutout`), and the side margins
+stay.
+* `SystemBarsEffect` maps `ImmersiveState.controlsVisible` onto the window's `WindowInsetsControllerCompat`: `show` or
+`hide` of `systemBars()` with `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`, so a swipe from an edge brings the bars back for
+a moment and the edge back gesture keeps working. When the entry view leaves the composition, the effect shows the
+bars again (design.md §8 "Leave"); the ViewModel is cleared with the entry view, and the next one starts from the
+stored preference, so `:app` does not send `LEAVE`.
+* Each page reports a tap with `detectTapGestures` on the page itself. Links, attachment buttons and images take their
+taps first (an image consumes its touch), so only a tap outside them sends `TAP_CONTENT`. A `NestedScrollConnection`
+on the screen sends `SCROLL` for every scroll of the content or the pager.
 * Marking read, marking unread and starring run in `AppContainer.scope`, not in the ViewModel's scope, so a change
 made right before the user leaves the entry view is not cancelled with it.
 * Content blocks from `:domain` are rendered natively, not in a WebView: paragraphs and headings as text, list items

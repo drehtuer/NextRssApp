@@ -408,4 +408,58 @@ class NavigationTest {
         waitFor(string(R.string.entries_empty_read))
         compose.onNodeWithText("Read before").assertDoesNotExist()
     }
+
+    // Phase 2: immersive mode.
+
+    private fun systemBarsRequested(): Boolean {
+        var requested = 0
+        scenario!!.onActivity {
+            requested = org.robolectric.util.ReflectionHelpers.callInstanceMethod(
+                it.window.insetsController!!,
+                "getRequestedVisibleTypes",
+            )
+        }
+        val bars = android.view.WindowInsets.Type.systemBars()
+        return requested and bars == bars
+    }
+
+    @Test
+    fun `immersive mode turned on stays on for the next entry and after a restart, and back restores the bars`() {
+        loggedInWith("Episode 42", "Episode 41", "Episode 40")
+        launch()
+        waitFor("Episode 42")
+        openEntry("Episode 42")
+
+        compose.onNodeWithContentDescription(string(R.string.entry_more_actions)).performClick()
+        compose.onNode(
+            hasText(string(R.string.entry_immersive)) and androidx.compose.ui.test.hasClickAction(),
+        ).performClick()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasContentDescription(string(R.string.action_back))).fetchSemanticsNodes().isEmpty()
+        }
+        assertEquals(false, systemBarsRequested())
+        assertEquals(true, app.settings.settings.value.immersive)
+
+        // Next entry in immersive mode.
+        compose.onNodeWithTag(EntryTags.PAGER).performTouchInput { swipeLeft() }
+        waitFor("Episode 41")
+        compose.onNodeWithContentDescription(string(R.string.action_back)).assertDoesNotExist()
+
+        // Back restores the bars.
+        Espresso.pressBack()
+        waitFor(string(R.string.entries_filter_unread))
+        assertEquals(true, systemBarsRequested())
+
+        // App restarted.
+        scenario!!.close()
+        launch()
+        waitFor("Episode 40")
+        compose.onNodeWithText("Episode 40").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag(EntryTags.PAGER)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(string(R.string.action_back)).assertDoesNotExist()
+        assertEquals(false, systemBarsRequested())
+    }
 }
