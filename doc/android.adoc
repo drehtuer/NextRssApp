@@ -343,7 +343,37 @@ while a sync is `Running` or the refresh button. The button's `RefreshAction` re
 * Redraws: `WidgetUpdates.run` in `NextRssApplication` calls `updateAll()` whenever `widgetState` changes, for example
 after a sync, after an entry was read, or after logout. There is no update period (`updatePeriodMillis="0"`).
 * Size (`res/xml/widget_info.xml`): minimum 180 × 110 dp, resizable down to 110 × 110 dp, 3 × 3 cells by default.
-The picker preview is `res/layout/widget_preview.xml`.
+
+[[widget-preview]]
+=== Picker preview
+
+`widget_info.xml` declares the widget picker's preview twice, because launchers read different attributes:
+
+|===
+| Attribute | Resource | Shown by
+
+| `previewLayout`
+| `res/layout/widget_preview.xml`: header with app name and refresh icon, two rows with placeholder entries
+| the Pixel Launcher, which inflates it in the current theme
+
+| `previewImage`
+| `res/drawable-nodpi/widget_preview_image.png`, dark variant in `res/drawable-night-nodpi/`
+| launchers that only show a static image, such as Nova Launcher, the home screen on the Pixel 10a
+|===
+
+The PNGs are not drawn by hand. `WidgetPreviewImageTest` inflates `widget_preview.xml` under Robolectric's native
+graphics at 250 × 250 dp (about 3 × 3 cells) in `xxhdpi`, that is 750 × 750 px, once in the light and once in the
+dark theme:
+
+* Normally it compares the drawing with the image the resources resolve to in that theme and fails if more than
+0.01 % of the pixels differ by more than 8 in a colour channel. Anti-aliasing noise passes; a changed string, colour
+or spacing does not.
+* With the Gradle property `writeWidgetPreview` it writes the drawings to `src/main/res` instead. After changing the
+layout, its colours or strings, redraw them and check them in:
+`./gradlew :app:testDebugUnitTest --tests '*WidgetPreviewImageTest' -PwriteWidgetPreview`.
+
+The launcher loads `previewImage` through the app's resources in the device configuration, so the `night` variant
+is picked in dark mode like any other resource; the test checks that resolution, not a particular launcher.
 
 == Look
 
@@ -383,8 +413,8 @@ NextGallery. Where this section and the handoff disagree, the code was changed o
 | Background, foreground and monochrome layers in `res/drawable/ic_launcher_*.xml`.
 
 | Widget
-| `NextRssWidget.kt`, `res/layout/widget_preview.xml`
-| `GlanceTheme` with the same colour schemes; rows in `surfaceContainer`. The picker preview takes its colours from `res/values(-night)/colors.xml`.
+| `NextRssWidget.kt`, `res/layout/widget_preview.xml`, `res/drawable(-night)-nodpi/widget_preview_image.png`
+| `GlanceTheme` with the same colour schemes; rows in `surfaceContainer`. The <<widget-preview,picker preview>> takes its colours from `res/values(-night)/colors.xml`.
 |===
 
 Banners show sync and login problems:
