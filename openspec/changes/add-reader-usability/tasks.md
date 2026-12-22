@@ -50,10 +50,10 @@ These tasks were still open when `add-mvp-reader` was archived (see its tasks.md
 
 ## 6. Persistence (`:data`)
 
-- [ ] 6.1 Tests on Robolectric, then implement Room schema 2: the `folders` table, `pending_ops` keyed by `(itemId, kind)`, the item indexes, and the manual `MIGRATION_1_2` (design §11). Verify that a `MigrationTestHelper` test shows a queued READ in schema 1 as a queued `(READ, 1)` in schema 2, and that `2.json` is exported.
-- [ ] 6.2 Tests, then implement the parameterized list query, `entryIds(list)`, `unreadCounts()`, `folders()`, `setRead`/`setStarred` (flag and op in one transaction) and the extended `apply(plan)` in `RoomLocalStore`. Verify that the shared entry-filters contract test passes against Room.
+- [x] 6.1 Tests on Robolectric, then implement Room schema 2: the `folders` table, `pending_ops` keyed by `(itemId, kind)`, the item indexes, and the manual `MIGRATION_1_2` (design §11). Verify that a `MigrationTestHelper` test shows a queued READ in schema 1 as a queued `(READ, 1)` in schema 2, and that `2.json` is exported.
+- [x] 6.2 Tests, then implement the parameterized list query, `entryIds(list)`, `unreadCounts()`, `folders()`, `setRead`/`setStarred` (flag and op in one transaction) and the extended `apply(plan)` in `RoomLocalStore`. Verify that the shared entry-filters contract test passes against Room.
 - [ ] 6.3 Tests, then implement the DataStore-backed `SettingsStore` (JSON in `noBackupFilesDir/settings.json`). Verify the defaults when the file is missing, the round trips for `appList`, `immersive` and `widgetLists`, and the removal of one widget's entry.
-- [ ] 6.4 Update `doc/database.adoc`: the schema 2 diagram, the migration, the queries, and the life of an entry now that read entries are kept. Verify that it renders without warnings.
+- [x] 6.4 Update `doc/database.adoc`: the schema 2 diagram, the migration, the queries, and the life of an entry now that read entries are kept. Verify that it renders without warnings.
 
 ## 7. App wiring and background work (`:app`)
 
