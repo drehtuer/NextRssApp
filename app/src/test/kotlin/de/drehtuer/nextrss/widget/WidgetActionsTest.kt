@@ -1,5 +1,8 @@
 package de.drehtuer.nextrss.widget
 
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.os.Looper
 import androidx.glance.GlanceId
 import androidx.glance.action.actionParametersOf
 import androidx.work.WorkManager
@@ -7,9 +10,11 @@ import de.drehtuer.nextrss.TestApplication
 import de.drehtuer.nextrss.awaitTrue
 import de.drehtuer.nextrss.domain.entry.EntryList
 import de.drehtuer.nextrss.domain.entry.ListTitle
+import de.drehtuer.nextrss.domain.entry.StateFilter
 import de.drehtuer.nextrss.domain.entry.SyncPlan
 import de.drehtuer.nextrss.domain.entry.TestData.feed
 import de.drehtuer.nextrss.domain.entry.TestData.item
+import de.drehtuer.nextrss.domain.settings.ReaderSettings
 import de.drehtuer.nextrss.domain.widget.WidgetState
 import de.drehtuer.nextrss.sync.SyncController
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +27,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class WidgetActionsTest {
@@ -68,8 +74,7 @@ class WidgetActionsTest {
         container.localStore.apply(SyncPlan(listOf(feed(1)), itemsToUpsert = listOf(item(10, 1), item(11, 1))))
         val seen = mutableListOf<WidgetState>()
         val scope = CoroutineScope(Dispatchers.Default)
-        scope.launch { WidgetUpdates.run(container.widgetState) { } }
-        scope.launch { container.widgetState.collect { synchronized(seen) { seen += it } } }
+        scope.launch { container.widgetState(7).collect { synchronized(seen) { seen += it } } }
         awaitTrue { synchronized(seen) { seen.any { it is WidgetState.Entries && it.entries.size == 2 } } }
 
         container.markRead(10)
@@ -83,5 +88,20 @@ class WidgetActionsTest {
             }
         }
         scope.cancel()
+    }
+
+    @Test
+    fun `a widget removed from the home screen forgets its list, the others keep theirs`() {
+        val starred = EntryList(StateFilter.STARRED)
+        app.settings.settings.value = ReaderSettings(widgetLists = mapOf(7 to starred, 8 to starred))
+
+        app.sendBroadcast(
+            Intent(AppWidgetManager.ACTION_APPWIDGET_DELETED)
+                .setClass(app, NextRssWidgetReceiver::class.java)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 7),
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+
+        awaitTrue { app.settings.settings.value.widgetLists == mapOf(8 to starred) }
     }
 }

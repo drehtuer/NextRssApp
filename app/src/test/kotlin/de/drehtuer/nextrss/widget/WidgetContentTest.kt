@@ -11,8 +11,10 @@ import androidx.glance.testing.unit.hasText
 import androidx.test.core.app.ApplicationProvider
 import de.drehtuer.nextrss.R
 import de.drehtuer.nextrss.domain.entry.EntryList
+import de.drehtuer.nextrss.domain.entry.EntrySource
 import de.drehtuer.nextrss.domain.entry.EntrySummary
 import de.drehtuer.nextrss.domain.entry.ListTitle
+import de.drehtuer.nextrss.domain.entry.StateFilter
 import de.drehtuer.nextrss.domain.widget.WidgetState
 import de.drehtuer.nextrss.ui.EntryIntents
 import de.drehtuer.nextrss.ui.MainActivity
@@ -26,12 +28,17 @@ class WidgetContentTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val entries = listOf(
         EntrySummary(11, "Episode 42", "Example Comic", 200, unread = true, starred = false),
-        EntrySummary(10, null, "Other Feed", 100, unread = true, starred = false),
+        EntrySummary(10, null, "Other Feed", 100, unread = true, starred = true),
     )
     private val list = EntryList.DEFAULT
 
-    private fun shown(entries: List<EntrySummary>, refreshing: Boolean = false, failed: Boolean = false) =
-        WidgetState.Entries(list, ListTitle.AllFeeds, entries, refreshing, failed)
+    private fun shown(
+        entries: List<EntrySummary>,
+        refreshing: Boolean = false,
+        failed: Boolean = false,
+        list: EntryList = this.list,
+        title: ListTitle = ListTitle.AllFeeds,
+    ) = WidgetState.Entries(list, title, entries, refreshing, failed)
 
     private fun string(id: Int) = context.getString(id)
 
@@ -105,14 +112,58 @@ class WidgetContentTest {
 
     @Test
     fun `the header opens the widget's list in the app (Open the list from the header)`() = test(shown(emptyList())) {
-        onNode(
-            hasText(string(R.string.app_name)),
-        ).assertHasStartActivityClickAction(EntryIntents.showList(context, list))
+        onNode(hasTestTag(WidgetTags.TITLE)).assertHasStartActivityClickAction(EntryIntents.showList(context, list))
+    }
+
+    @Test
+    fun `the header names all feeds and the Unread filter for the default list`() = test(shown(entries)) {
+        onNode(hasText(string(R.string.widget_all_feeds))).assertExists()
+        onNode(hasText(string(R.string.widget_filter_unread))).assertExists()
+        onNode(hasText(string(R.string.app_name))).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the header names the feed and the Starred filter (Header name)`() {
+        val starredOfComic = EntryList(StateFilter.STARRED, EntrySource.Feed(3))
+        test(shown(entries, list = starredOfComic, title = ListTitle.Named("Example Comic"))) {
+            onNode(hasTestTag(WidgetTags.TITLE)).assertHasStartActivityClickAction(
+                EntryIntents.showList(context, starredOfComic),
+            )
+            onNode(hasText(string(R.string.widget_filter_starred))).assertExists()
+            onAllNodes(hasText("Example Comic")).assertCountEquals(2)
+            onNode(hasTestTag(WidgetTags.row(11))).assertHasStartActivityClickAction(
+                EntryIntents.open(context, 11, starredOfComic),
+            )
+        }
+    }
+
+    @Test
+    fun `starred entries show the star marker, the others none (Widget shows its own list)`() = test(shown(entries)) {
+        onNode(hasTestTag(WidgetTags.star(10))).assertExists()
+        onNode(hasTestTag(WidgetTags.star(11))).assertDoesNotExist()
+        onNode(hasContentDescription(string(R.string.widget_starred))).assertExists()
+    }
+
+    @Test
+    fun `an empty Starred widget says nothing starred, with the refresh button (Nothing starred)`() =
+        test(shown(emptyList(), list = EntryList(StateFilter.STARRED))) {
+            onNode(hasText(string(R.string.widget_empty_starred))).assertExists()
+            onNode(hasText(string(R.string.entries_empty))).assertDoesNotExist()
+            onNode(
+                hasContentDescription(string(R.string.widget_refresh)),
+            ).assertHasRunCallbackClickAction<RefreshAction>()
+        }
+
+    @Test
+    fun `an empty Read list says nothing read`() = test(shown(emptyList(), list = EntryList(StateFilter.READ))) {
+        onNode(hasText(string(R.string.widget_empty_read))).assertExists()
+        onNode(hasText(string(R.string.widget_filter_read))).assertExists()
     }
 
     @Test
     fun `without an account the header opens the app, which shows the login`() = test(WidgetState.LoggedOut) {
-        onNode(hasText(string(R.string.app_name))).assertHasStartActivityClickAction<MainActivity>()
+        onNode(hasText(string(R.string.app_name))).assertExists()
+        onNode(hasTestTag(WidgetTags.TITLE)).assertHasStartActivityClickAction<MainActivity>()
     }
 
     @Test

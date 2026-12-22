@@ -20,10 +20,10 @@ import de.drehtuer.nextrss.domain.sync.StateChange
 import de.drehtuer.nextrss.domain.sync.StateRequest
 import de.drehtuer.nextrss.domain.sync.SyncResult
 import de.drehtuer.nextrss.domain.sync.SyncStatus
+import de.drehtuer.nextrss.domain.widget.WidgetConfigState
 import de.drehtuer.nextrss.domain.widget.WidgetState
 import de.drehtuer.nextrss.sync.SyncController
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -69,7 +69,7 @@ class AppContainerTest {
                 real.account, real.localStore, real.settings, real.newsService, real.loginFlowService,
                 real.stateChanges, real.syncEngine, real.syncController, real.markRead, real.markUnread,
                 real.setStarred, real.loadEntry, real.loginStateMachine, real.logout, real.entryListState,
-                real.widgetState,
+                real.configureWidget, real.allWidgets,
             ).forEach(::assertNotNull)
             assertTrue(real.imageHttpClient() is OkHttpClient)
             // The settings file does not exist yet: the defaults.
@@ -204,11 +204,11 @@ class AppContainerTest {
     }
 
     @Test
-    fun `the shared widget shows all unread entries, whatever list the app shows`() = runBlocking {
+    fun `a widget without a stored list shows all unread entries, whatever list the app shows`() = runBlocking {
         stored()
         container.showList(EntryList(StateFilter.READ))
 
-        val state = awaitValue(container.widgetState) { it is WidgetState.Entries && it.entries.size == 2 }
+        val state = awaitValue(container.widgetState(7)) { it is WidgetState.Entries && it.entries.size == 2 }
         state as WidgetState.Entries
         assertEquals(EntryList.DEFAULT, state.list)
         assertEquals(ListTitle.AllFeeds, state.title)
@@ -216,18 +216,63 @@ class AppContainerTest {
     }
 
     @Test
-    fun `a widget follows the list it is given (Header name)`() = runBlocking {
+    fun `each widget follows its own stored list (Two widgets, Header name, Reconfigure a widget)`() = runBlocking {
         stored()
-        val lists = MutableStateFlow(EntryList(StateFilter.STARRED, EntrySource.Feed(1)))
-        val states = container.widgetState(lists)
+        val starredOfComic = EntryList(StateFilter.STARRED, EntrySource.Feed(1))
+        app.settings.settings.value = ReaderSettings(widgetLists = mapOf(7 to starredOfComic))
 
-        val starred = awaitValue(states) { it is WidgetState.Entries } as WidgetState.Entries
+        val starred = awaitValue(container.widgetState(7)) { it is WidgetState.Entries } as WidgetState.Entries
         assertEquals(ListTitle.Named("Example Comic"), starred.title)
         assertEquals(listOf(12L), starred.entries.map { it.itemId })
+        val other = awaitValue(container.widgetState(8)) { it is WidgetState.Entries } as WidgetState.Entries
+        assertEquals(listOf(20L, 10L), other.entries.map { it.itemId })
 
-        lists.value = EntryList(StateFilter.UNREAD, EntrySource.Feed(2))
-        val unread = awaitValue(states) { it is WidgetState.Entries && it.list.source == EntrySource.Feed(2) }
+        container.configureWidget(7, EntryList(StateFilter.UNREAD, EntrySource.Feed(2)))
+        val unread = awaitValue(container.widgetState(7)) {
+            it is WidgetState.Entries && it.list.source == EntrySource.Feed(2)
+        }
         assertEquals(listOf(20L), (unread as WidgetState.Entries).entries.map { it.itemId })
+    }
+
+    @Test
+    fun `all widgets change when a stored list or one of the shown lists changes (Widget stays current)`() =
+        runBlocking {
+            stored()
+            val starred = EntryList(StateFilter.STARRED)
+            app.settings.settings.value = ReaderSettings(widgetLists = mapOf(7 to starred))
+
+            val first = awaitValue(container.allWidgets) { all -> all.states.values.all { it is WidgetState.Entries } }
+            assertEquals(mapOf(7 to starred), first.lists)
+            assertEquals(setOf(starred, EntryList.DEFAULT), first.states.keys)
+            assertEquals(listOf(12L), (first.states.getValue(starred) as WidgetState.Entries).entries.map { it.itemId })
+
+            container.setStarred(10, true)
+            awaitValue(container.allWidgets) { all ->
+                (all.states[starred] as? WidgetState.Entries)?.entries?.map { it.itemId } == listOf(12L, 10L)
+            }
+
+            container.configureWidget(8, starred)
+            assertEquals(
+                mapOf(7 to starred, 8 to starred),
+                awaitValue(container.allWidgets) { it.lists.size == 2 }.lists,
+            )
+            assertEquals(setOf(starred, EntryList.DEFAULT), awaitValue(container.allWidgets) { true }.states.keys)
+        }
+
+    @Test
+    fun `the configuration offers the stored sources and preselects the widget's list`() = runBlocking {
+        stored()
+        val starredOfComics = EntryList(StateFilter.STARRED, EntrySource.Folder(5))
+        app.settings.settings.value = ReaderSettings(widgetLists = mapOf(7 to starredOfComics))
+
+        val config = awaitValue(container.widgetConfigState(7)) {
+            it is WidgetConfigState.Choosing && it.sources.size == 4
+        } as WidgetConfigState.Choosing
+        assertEquals(starredOfComics, config.preselected)
+        assertEquals(
+            listOf(EntrySource.All, EntrySource.Folder(5), EntrySource.Feed(1), EntrySource.Feed(2)),
+            config.sources.map { it.source },
+        )
     }
 
     @Test
@@ -244,7 +289,7 @@ class AppContainerTest {
         assertEquals(EntryList.DEFAULT, app.settings.settings.value.appList)
         // The sync's resolution, the chosen list, and Logout's one reset: :app does not reset them again.
         assertEquals(3, app.settings.updates)
-        assertEquals(WidgetState.LoggedOut, awaitValue(container.widgetState) { it == WidgetState.LoggedOut })
+        assertEquals(WidgetState.LoggedOut, awaitValue(container.widgetState(7)) { it == WidgetState.LoggedOut })
         assertEquals(SyncStatus.Idle, awaitValue(container.syncController.status) { it == SyncStatus.Idle })
     }
 }

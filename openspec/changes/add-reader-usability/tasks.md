@@ -71,9 +71,9 @@ These tasks were still open when `add-mvp-reader` was archived (see its tasks.md
 
 ## 9. Widgets (`:app`)
 
-- [ ] 9.1 Tests, then implement `WidgetConfigActivity`: the state and source choice, all unread preselected on placement and the current list on reconfiguration, `RESULT_OK` also on cancel with nothing stored, and only "All feeds" while logged out. Add `android:configure` and `widgetFeatures="reconfigurable"` to `widget_info.xml`. Verify the Robolectric tests for choose, cancel on placement (all unread), cancel on reconfiguration (current list kept) and logged out.
-- [ ] 9.2 Tests, then make `NextRssWidget` per instance: the `appWidgetId`, the stored list (all unread by default), the header title and the star markers. `onDeleted` removes the instance's settings. Verify the glance-appwidget-testing tests for two instances with different lists.
-- [ ] 9.3 Update the widget sections of `doc/architecture.adoc` and `doc/android.adoc`: one list per instance instead of the shared `container.widgetState`, the configuration activity, and `onDeleted`. Verify that both render without warnings.
+- [x] 9.1 Tests, then implement `WidgetConfigActivity`: the state and source choice, all unread preselected on placement and the current list on reconfiguration, `RESULT_OK` also on cancel with nothing stored, and only "All feeds" while logged out. Add `android:configure` and `widgetFeatures="reconfigurable"` to `widget_info.xml`. Verify the Robolectric tests for choose, cancel on placement (all unread), cancel on reconfiguration (current list kept) and logged out.
+- [x] 9.2 Tests, then make `NextRssWidget` per instance: the `appWidgetId`, the stored list (all unread by default), the header title and the star markers. `onDeleted` removes the instance's settings. Verify the glance-appwidget-testing tests for two instances with different lists.
+- [x] 9.3 Update the widget sections of `doc/architecture.adoc` and `doc/android.adoc`: one list per instance instead of the shared `container.widgetState`, the configuration activity, and `onDeleted`. Verify that both render without warnings.
 
 ## 10. Visual design (Claude Design)
 

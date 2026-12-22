@@ -43,6 +43,18 @@
                 android:resource="@xml/widget_info" />
         </receiver>
 
+        <!--
+            The choice of a widget's list, opened by the launcher when a widget is placed or reconfigured
+            (@xml/widget_info). Exported because the launcher starts it.
+        -->
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- WorkManager is configured by NextRssApplication (Configuration.Provider), not by its default initializer. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

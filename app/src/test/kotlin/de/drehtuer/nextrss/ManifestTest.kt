@@ -70,4 +70,22 @@ class ManifestTest {
             layers.map { it["drawable"] },
         )
     }
+
+    @Test
+    fun `placing or reconfiguring a widget opens its configuration (home-widget Choosing the widget's list)`() {
+        val provider = attributesOf(R.xml.widget_info, "appwidget-provider").single()
+        assertEquals("de.drehtuer.nextrss.widget.WidgetConfigActivity", provider["configure"])
+        val configure = android.content.Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+            .setPackage(context.packageName)
+        val activities = context.packageManager.queryIntentActivities(configure, 0).map { it.activityInfo }
+        assertEquals(listOf("de.drehtuer.nextrss.widget.WidgetConfigActivity"), activities.map { it.name })
+        kotlin.test.assertTrue(activities.single().exported)
+    }
+
+    @Test
+    fun `a placed widget can be reconfigured from the launcher (home-widget Changing the widget's list)`() {
+        val features = attributesOf(R.xml.widget_info, "appwidget-provider").single()["widgetFeatures"]
+        // The flag "reconfigurable" is 0x1, whichever way the resource parser renders it.
+        kotlin.test.assertContains(listOf("reconfigurable", "0x1", "1"), features)
+    }
 }

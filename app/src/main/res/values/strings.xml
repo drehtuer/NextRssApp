@@ -88,7 +88,7 @@
     <string name="licenses_gpl">GNU General Public License, version 3</string>
 
     <!-- Widget (home-widget) -->
-    <string name="widget_description">Unread entries from Nextcloud News</string>
+    <string name="widget_description">Unread or starred entries from Nextcloud News</string>
     <string name="widget_refresh">Refresh</string>
     <string name="widget_refreshing">Refreshing</string>
     <string name="widget_refresh_failed">The last refresh failed</string>
@@ -96,4 +96,18 @@
     <string name="widget_preview_title">Episode 42</string>
     <string name="widget_preview_title_2">Episode 41</string>
     <string name="widget_preview_feed">Example Comic</string>
+
+    <!-- Phase 2: widgets (home-widget: each widget's own list and its configuration screen) -->
+    <string name="widget_all_feeds">All feeds</string>
+    <string name="widget_filter_unread">Unread</string>
+    <string name="widget_filter_starred">Starred</string>
+    <string name="widget_filter_read">Read</string>
+    <string name="widget_empty_starred">Nothing starred</string>
+    <string name="widget_empty_read">Nothing read</string>
+    <string name="widget_starred">Starred</string>
+    <string name="widget_config_title">Widget list</string>
+    <string name="widget_config_state">Show</string>
+    <string name="widget_config_source">From</string>
+    <string name="widget_config_logged_out">Log in to choose a folder or a feed.</string>
+    <string name="widget_config_done">Done</string>
 </resources>
