@@ -1,19 +1,25 @@
 package de.drehtuer.nextrss.ui.entry
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.drehtuer.nextrss.AppContainer
 import de.drehtuer.nextrss.domain.entry.EntryList
 import de.drehtuer.nextrss.domain.entry.EntryPagerSession
 import de.drehtuer.nextrss.domain.entry.OpenedEntry
+import de.drehtuer.nextrss.domain.entry.PagerSnapshot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** What one page of the entry view shows. */
 sealed interface EntryViewState {
     data object Loading : EntryViewState
 
@@ -24,23 +30,72 @@ sealed interface EntryViewState {
 }
 
 /**
- * One entry of [list], opened at [itemId]. The entry comes from :domain's LoadEntry and stays readable after it has
- * left the list; it follows changes such as a star. Whether it is marked read is decided by an [EntryPagerSession] over
- * [list], which settles once on the opened entry (entry-view "Mark read on open"). The pager of task 8.2 replaces this
- * single page and keeps the session in the `SavedStateHandle`.
+ * The entry view: a pager over the entries of [list], opened at [itemId] (design.md §7). It translates between the UI
+ * and ``:domain``'s [EntryPagerSession], which takes the pages once and decides what is marked read. The session's
+ * snapshot and the entries kept unread are kept in [saved], so after a process death the pages are the same and a kept
+ * entry is not marked read again.
  */
-class EntryViewModel(container: AppContainer, itemId: Long, list: EntryList) : ViewModel() {
-    val state: StateFlow<EntryViewState> = container.loadEntry(itemId)
-        .map { opened -> opened?.let(EntryViewState::Shown) ?: EntryViewState.Missing }
-        // Parsing the body is CPU work.
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, EntryViewState.Loading)
+class EntryViewModel(
+    private val container: AppContainer,
+    private val saved: SavedStateHandle,
+    itemId: Long,
+    list: EntryList,
+) : ViewModel() {
+    private val session = CompletableDeferred<EntryPagerSession>()
+    private val snapshot = MutableStateFlow<PagerSnapshot?>(null)
+    private val pageStates = mutableMapOf<Long, StateFlow<EntryViewState>>()
+
+    /** The pages, null until they are taken. */
+    val pages: StateFlow<PagerSnapshot?> = snapshot.asStateFlow()
 
     init {
         viewModelScope.launch {
-            val session =
-                EntryPagerSession.open(container.localStore, list, itemId, container.markRead, container.markUnread)
-            session.onSettled(session.snapshot.startPage)
+            val opened = restore() ?: EntryPagerSession.open(
+                container.localStore,
+                list,
+                itemId,
+                container.markRead,
+                container.markUnread,
+            ).also(::save)
+            session.complete(opened)
+            snapshot.value = opened.snapshot
         }
+    }
+
+    /**
+     * The entry of one page: loaded when the page is first shown, then live, for example after a star. The blocks are
+     * parsed off the main thread.
+     */
+    fun page(itemId: Long): StateFlow<EntryViewState> = pageStates.getOrPut(itemId) {
+        container.loadEntry(itemId)
+            .map { opened -> opened?.let(EntryViewState::Shown) ?: EntryViewState.Missing }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), EntryViewState.Loading)
+    }
+
+    /** The pager settled on [page]; the session marks its entry read unless it is kept unread. */
+    fun onSettled(page: Int) {
+        viewModelScope.launch { session.await().onSettled(page) }
+    }
+
+    private fun restore(): EntryPagerSession? {
+        val ids = saved.get<LongArray>(ITEM_IDS) ?: return null
+        val start = saved.get<Int>(START_PAGE) ?: return null
+        val kept = saved.get<LongArray>(KEPT_UNREAD)?.toSet().orEmpty()
+        return EntryPagerSession(PagerSnapshot(ids.toList(), start), container.markRead, container.markUnread, kept)
+    }
+
+    private fun save(opened: EntryPagerSession) {
+        saved[ITEM_IDS] = opened.snapshot.itemIds.toLongArray()
+        saved[START_PAGE] = opened.snapshot.startPage
+        saved[KEPT_UNREAD] = opened.keptUnread.toLongArray()
+    }
+
+    companion object {
+        /** The keys in the `SavedStateHandle`. */
+        const val ITEM_IDS = "pager.itemIds"
+        const val START_PAGE = "pager.startPage"
+        const val KEPT_UNREAD = "pager.keptUnread"
+        private const val STOP_TIMEOUT_MS = 5_000L
     }
 }

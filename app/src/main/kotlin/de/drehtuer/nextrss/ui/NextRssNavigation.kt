@@ -32,6 +32,7 @@ import de.drehtuer.nextrss.ui.entries.EntryListActions
 import de.drehtuer.nextrss.ui.entries.EntryListScreen
 import de.drehtuer.nextrss.ui.entries.EntryListViewModel
 import de.drehtuer.nextrss.ui.entry.EntryScreen
+import de.drehtuer.nextrss.ui.entry.EntryViewActions
 import de.drehtuer.nextrss.ui.entry.EntryViewModel
 import de.drehtuer.nextrss.ui.login.LoginScreen
 import de.drehtuer.nextrss.ui.login.LoginViewModel
@@ -150,15 +151,23 @@ private fun NavGraphBuilder.entryListScreen(container: AppContainer, nav: NavHos
 private fun NavGraphBuilder.entryScreen(container: AppContainer, nav: NavHostController) {
     composable<EntryRoute>(typeMap = EntryRoute.typeMap) { entry ->
         val route = entry.toRoute<EntryRoute>()
-        val vm = viewModel { EntryViewModel(container, route.itemId, route.list) }
-        val state by vm.state.collectAsStateWithLifecycle()
+        val vm = viewModel { EntryViewModel(container, createSavedStateHandle(), route.itemId, route.list) }
+        val pages by vm.pages.collectAsStateWithLifecycle()
         EntryScreen(
-            state = state,
+            pages = pages,
+            pageState = { itemId -> vm.page(itemId).collectAsStateWithLifecycle().value },
             imageLoader = SingletonImageLoader.get(LocalContext.current),
-            onBack = { nav.popBackStack() },
-            onMissing = {
-                nav.previousBackStackEntry?.savedStateHandle?.set(ENTRY_MISSING, true)
-                nav.popBackStack()
+            actions = object : EntryViewActions {
+                override fun onBack() {
+                    nav.popBackStack()
+                }
+
+                override fun onMissing() {
+                    nav.previousBackStackEntry?.savedStateHandle?.set(ENTRY_MISSING, true)
+                    nav.popBackStack()
+                }
+
+                override fun onSettled(page: Int) = vm.onSettled(page)
             },
         )
     }

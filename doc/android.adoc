@@ -355,8 +355,9 @@ folders, feeds and unread counts; a chosen source or filter is stored in `settin
 | `EntryRoute(itemId, list)`
 | `EntryScreen`
 | `EntryViewModel`
-| collects `loadEntry(itemId)` on `Dispatchers.Default`; opens an `EntryPagerSession` over `list` and settles it once
-on the entry, which marks it read
+| opens an `EntryPagerSession` over `list` at `itemId`, or restores it from its `SavedStateHandle`; one
+`loadEntry(id)` flow per page, collected on `Dispatchers.Default` while the page is shown; reports the settled page
+to the session, which marks it read
 
 | `SettingsRoute`
 | `SettingsScreen`
@@ -409,6 +410,21 @@ description "Starred"), so read and starred are not told by colour alone.
 
 === Entry view
 
+* The entry view is a `HorizontalPager` over the session's `PagerSnapshot`: the ids of the list the entry was opened
+from, taken once when the view opened, starting at the opened entry. `beyondViewportPageCount = 0`, so the pager
+composes no page beyond the visible ones, and a page asks for its entry (`EntryViewModel.page(id)`) only when it is
+composed. Until the snapshot is taken the view shows progress.
+* The pager reports `settledPage` (a `snapshotFlow`), not `currentPage`, so only the page it comes to rest on is
+passed to `EntryPagerSession.onSettled` and marked read, never one it passes while swiping. Swiping beyond the first
+or the last entry leaves it shown (entry-view "End of the list").
+* `EntryViewModel` keeps the snapshot and the entries kept unread in its `SavedStateHandle` (`pager.itemIds`,
+`pager.startPage`, `pager.keptUnread`). After a process death it rebuilds the session from them instead of reading
+the list again, so the pages and the kept entries are the same; the pager's own state restores the current page.
+* When the entry the view was opened at is missing, the view returns to the entry list with "This entry is no longer
+available". An entry that is missing on another page, for example because a sync removed it, says so on its page,
+and the view stays.
+* Back, from the top bar or the system, leads to the entry list, whichever entry is shown (entry-view "Back after
+swiping").
 * Content blocks from `:domain` are rendered natively, not in a WebView: paragraphs and headings as text, list items
 with bullet or number and indentation by depth, quotes with a bar, rules as dividers, attachments as buttons.
 * `RichText` becomes an `AnnotatedString`. Bold, italic and code become span styles, and links become

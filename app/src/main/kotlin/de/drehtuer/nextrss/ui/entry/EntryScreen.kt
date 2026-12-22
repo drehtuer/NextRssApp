@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -35,6 +37,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,12 +55,14 @@ import coil3.compose.SubcomposeAsyncImage
 import de.drehtuer.nextrss.R
 import de.drehtuer.nextrss.domain.content.ContentBlock
 import de.drehtuer.nextrss.domain.entry.OpenedEntry
+import de.drehtuer.nextrss.domain.entry.PagerSnapshot
 import de.drehtuer.nextrss.ui.theme.NextRssTopBar
 import de.drehtuer.nextrss.ui.theme.ReaderTypography
 import de.drehtuer.nextrss.ui.theme.ReadingPadding
 import java.time.ZoneId
 
 object EntryTags {
+    const val PAGER = "entry-pager"
     const val CONTENT = "entry-content"
     const val AUTHOR = "entry-author"
     const val RULE = "entry-rule"
@@ -66,13 +71,32 @@ object EntryTags {
     const val IMAGE_FAILED = "entry-image-failed"
 }
 
-/** One entry with its natively rendered content (entry-view spec). */
+/** What the entry view asks for; each callback only reports the user's input or the pager's position. */
+interface EntryViewActions {
+    fun onBack() {}
+
+    /** The entry the view was opened at is not stored (home-widget "Entry no longer available"). */
+    fun onMissing() {}
+
+    /** The pager settled on [page] (entry-view "Mark read on open"). */
+    fun onSettled(page: Int) {}
+}
+
+/**
+ * The entry view (entry-view spec): a pager over the [pages] of the list it was opened from, one entry with its
+ * natively rendered content per page. [pages] is null until they are taken. [pageState] gives the state of the entry
+ * with an id; a page asks for it only when it is composed, and the pager composes no page beyond the visible ones.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EntryScreen(state: EntryViewState, imageLoader: ImageLoader, onBack: () -> Unit, onMissing: () -> Unit) {
-    // Images are kept in memory only while the entry is open (entry-view "Live image loading").
+fun EntryScreen(
+    pages: PagerSnapshot?,
+    pageState: @Composable (itemId: Long) -> EntryViewState,
+    imageLoader: ImageLoader,
+    actions: EntryViewActions,
+) {
+    // Images are kept in memory only while the entry view is open (entry-view "Live image loading").
     DisposableEffect(imageLoader) { onDispose { imageLoader.memoryCache?.clear() } }
-    if (state == EntryViewState.Missing) LaunchedEffect(Unit) { onMissing() }
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -81,19 +105,74 @@ fun EntryScreen(state: EntryViewState, imageLoader: ImageLoader, onBack: () -> U
                 title = "",
                 scrollBehavior = scroll,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
+                    IconButton(onClick = actions::onBack) {
+                        Icon(
+                            painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = stringResource(R.string.action_back),
+                        )
                     }
                 },
             )
         },
     ) { insets ->
-        when (state) {
-            EntryViewState.Loading, EntryViewState.Missing -> Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.offset(y = (-120).dp).size(40.dp).testTag(EntryTags.LOADING))
-            }
-            is EntryViewState.Shown -> Content(state.entry, imageLoader, Modifier.padding(insets))
+        if (pages == null) {
+            Progress(Modifier.padding(insets))
+        } else {
+            Pager(pages, pageState, imageLoader, actions, Modifier.padding(insets))
         }
+    }
+}
+
+/**
+ * The pages of [pages], starting at its start page. Only the page the pager settles on is reported, never a neighbour
+ * it lays out while swiping; the pager stops at the first and the last page.
+ */
+@Composable
+private fun Pager(
+    pages: PagerSnapshot,
+    pageState: @Composable (itemId: Long) -> EntryViewState,
+    imageLoader: ImageLoader,
+    actions: EntryViewActions,
+    modifier: Modifier,
+) {
+    val pager = rememberPagerState(initialPage = pages.startPage) { pages.itemIds.size }
+    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { actions.onSettled(it) } }
+    HorizontalPager(
+        state = pager,
+        beyondViewportPageCount = 0,
+        key = { pages.itemIds[it] },
+        modifier = modifier.fillMaxSize().testTag(EntryTags.PAGER),
+    ) { page ->
+        when (val state = pageState(pages.itemIds[page])) {
+            EntryViewState.Loading -> Progress(Modifier)
+            // The entry the view was opened at leaves with a message; one gone while swiping says so on its page.
+            EntryViewState.Missing -> if (page == pages.startPage) {
+                LaunchedEffect(Unit) { actions.onMissing() }
+                Progress(Modifier)
+            } else {
+                Gone()
+            }
+            is EntryViewState.Shown -> Content(state.entry, imageLoader, Modifier)
+        }
+    }
+}
+
+@Composable
+private fun Progress(modifier: Modifier) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(Modifier.offset(y = (-120).dp).size(40.dp).testTag(EntryTags.LOADING))
+    }
+}
+
+@Composable
+private fun Gone() {
+    Box(Modifier.fillMaxSize().padding(horizontal = ReadingPadding), contentAlignment = Alignment.Center) {
+        Text(
+            stringResource(R.string.entry_missing),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.offset(y = (-120).dp),
+        )
     }
 }
 
@@ -126,7 +205,11 @@ private fun Header(opened: OpenedEntry) {
         val meta = MaterialTheme.typography.bodyMedium
         FlowRow(Modifier.padding(top = 8.dp)) {
             val locale = LocalConfiguration.current.locales[0]
-            Text(formatPublished(item.pubDate, locale, ZoneId.systemDefault()), style = meta, color = colors.onSurfaceVariant)
+            Text(
+                formatPublished(item.pubDate, locale, ZoneId.systemDefault()),
+                style = meta,
+                color = colors.onSurfaceVariant,
+            )
             item.author?.takeIf { it.isNotBlank() }?.let {
                 Text(" · ", style = meta, color = colors.onSurfaceVariant)
                 Text(it, style = meta, color = colors.onSurfaceVariant, modifier = Modifier.testTag(EntryTags.AUTHOR))
@@ -137,45 +220,84 @@ private fun Header(opened: OpenedEntry) {
 }
 
 @Composable
-private fun Block(block: ContentBlock, imageLoader: ImageLoader, modifier: Modifier = Modifier, textColor: Color = MaterialTheme.colorScheme.onSurface) {
+private fun Block(
+    block: ContentBlock,
+    imageLoader: ImageLoader,
+    modifier: Modifier = Modifier,
+    textColor: Color = MaterialTheme.colorScheme.onSurface,
+) {
     val colors = MaterialTheme.colorScheme
     val linkColor = colors.primary
     val codeBackground = colors.surfaceContainerHigh
     when (block) {
-        is ContentBlock.Paragraph -> Text(block.text.toAnnotatedString(linkColor, codeBackground), style = ReaderTypography.body, color = textColor, modifier = modifier)
+        is ContentBlock.Paragraph -> Text(
+            block.text.toAnnotatedString(linkColor, codeBackground),
+            style = ReaderTypography.body,
+            color = textColor,
+            modifier = modifier,
+        )
         is ContentBlock.Heading -> Text(
             block.text.toAnnotatedString(linkColor, codeBackground),
             style = ReaderTypography.heading(block.level),
             color = if (block.level >= 6) colors.onSurfaceVariant else textColor,
             modifier = modifier,
         )
-        is ContentBlock.ListItem -> Row(modifier.padding(start = LIST_INDENT * block.depth)) {
-            Text(
-                block.number?.let { "$it." } ?: "•",
-                modifier = Modifier.widthIn(min = LIST_INDENT),
-                style = ReaderTypography.body,
-                color = colors.onSurfaceVariant,
-            )
-            Text(block.text.toAnnotatedString(linkColor, codeBackground), style = ReaderTypography.body, color = textColor)
-        }
+        is ContentBlock.ListItem -> ListItem(block, textColor, modifier)
         is ContentBlock.Quote -> Row(modifier.height(IntrinsicSize.Min)) {
             Box(Modifier.width(4.dp).fillMaxHeight().background(colors.primaryContainer))
             Column(Modifier.padding(start = 16.dp)) {
                 block.blocks.forEachIndexed { index, child ->
-                    Block(child, imageLoader, Modifier.padding(top = blockGap(block.blocks.getOrNull(index - 1), child)), colors.onSurfaceVariant)
+                    Block(
+                        child,
+                        imageLoader,
+                        Modifier.padding(top = blockGap(block.blocks.getOrNull(index - 1), child)),
+                        colors.onSurfaceVariant,
+                    )
                 }
             }
         }
         is ContentBlock.Image -> Image(block, imageLoader, modifier)
-        ContentBlock.Rule -> HorizontalDivider(modifier.testTag(EntryTags.RULE), thickness = 1.dp, color = colors.outlineVariant)
-        is ContentBlock.AttachmentLink -> {
-            val uriHandler = LocalUriHandler.current
-            OutlinedButton(onClick = { uriHandler.openUri(block.url) }, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Icon(painterResource(R.drawable.ic_attach_file), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(block.mimeType?.let { stringResource(R.string.entry_attachment, it) } ?: stringResource(R.string.entry_attachment_unknown))
-            }
-        }
+        ContentBlock.Rule -> HorizontalDivider(
+            modifier.testTag(EntryTags.RULE),
+            thickness = 1.dp,
+            color = colors.outlineVariant,
+        )
+        is ContentBlock.AttachmentLink -> Attachment(block, modifier)
+    }
+}
+
+@Composable
+private fun ListItem(block: ContentBlock.ListItem, textColor: Color, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Row(modifier.padding(start = LIST_INDENT * block.depth)) {
+        Text(
+            block.number?.let { "$it." } ?: "•",
+            modifier = Modifier.widthIn(min = LIST_INDENT),
+            style = ReaderTypography.body,
+            color = colors.onSurfaceVariant,
+        )
+        Text(
+            block.text.toAnnotatedString(colors.primary, colors.surfaceContainerHigh),
+            style = ReaderTypography.body,
+            color = textColor,
+        )
+    }
+}
+
+/** An attachment is a button that opens its link in the browser. */
+@Composable
+private fun Attachment(block: ContentBlock.AttachmentLink, modifier: Modifier) {
+    val uriHandler = LocalUriHandler.current
+    OutlinedButton(
+        onClick = { uriHandler.openUri(block.url) },
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_attach_file), contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            block.mimeType?.let { stringResource(R.string.entry_attachment, it) }
+                ?: stringResource(R.string.entry_attachment_unknown),
+        )
     }
 }
 
@@ -192,10 +314,17 @@ private fun Image(block: ContentBlock.Image, imageLoader: ImageLoader, modifier:
         modifier = modifier.fillMaxWidth().clip(shape),
         loading = {
             Box(
-                Modifier.fillMaxWidth().height(200.dp).background(colors.surfaceVariant).testTag(EntryTags.IMAGE_LOADING),
+                Modifier.fillMaxWidth().height(
+                    200.dp,
+                ).background(colors.surfaceVariant).testTag(EntryTags.IMAGE_LOADING),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(painterResource(R.drawable.ic_image), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(40.dp))
+                Icon(
+                    painterResource(R.drawable.ic_image),
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(40.dp),
+                )
             }
         },
         error = {
@@ -205,8 +334,16 @@ private fun Image(block: ContentBlock.Image, imageLoader: ImageLoader, modifier:
                 modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).background(colors.errorContainer)
                     .padding(horizontal = 16.dp, vertical = 12.dp).testTag(EntryTags.IMAGE_FAILED),
             ) {
-                Icon(painterResource(R.drawable.ic_broken_image), contentDescription = null, tint = colors.onErrorContainer)
-                Text(stringResource(R.string.entry_image_failed), style = MaterialTheme.typography.bodyMedium, color = colors.onErrorContainer)
+                Icon(
+                    painterResource(R.drawable.ic_broken_image),
+                    contentDescription = null,
+                    tint = colors.onErrorContainer,
+                )
+                Text(
+                    stringResource(R.string.entry_image_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onErrorContainer,
+                )
             }
         },
     )

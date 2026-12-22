@@ -8,10 +8,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -30,6 +33,7 @@ import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.domain.login.PollResult
 import de.drehtuer.nextrss.domain.service.ServiceError
 import de.drehtuer.nextrss.ui.entries.EntryListTags
+import de.drehtuer.nextrss.ui.entry.EntryTags
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -309,5 +313,25 @@ class NavigationTest {
         compose.onNode(hasText("Comics") and !androidx.compose.ui.test.hasTestTag(EntryListTags.SOURCE)).assertExists()
         compose.onNodeWithText("Episode 42").assertDoesNotExist()
         assertEquals(EntryList(StateFilter.STARRED, EntrySource.Folder(5)), app.settings.settings.value.appList)
+    }
+
+    @Test
+    fun `swiped entries are read and back leads to the list they were opened from (Back after swiping)`() {
+        loggedInWith("Episode 42", "Episode 41", "Episode 40")
+        launch()
+        waitFor("Episode 42")
+
+        compose.onNodeWithText("Episode 42").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag(EntryTags.PAGER)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(EntryTags.PAGER).performTouchInput { swipeLeft() }
+        waitFor("Episode 41")
+        Espresso.pressBack()
+
+        waitFor("Episode 40")
+        waitUntilGone("Episode 42")
+        waitUntilGone("Episode 41")
+        assertEquals(setOf(10L, 11L), runBlocking { container.localStore.all().map { it.itemId }.toSet() })
     }
 }
