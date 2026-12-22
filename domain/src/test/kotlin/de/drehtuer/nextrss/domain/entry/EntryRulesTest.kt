@@ -8,7 +8,8 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 
 class EntryRulesTest {
-    private fun summary(id: Long, feed: String, pubDate: Long) = EntrySummary(id, "e$id", feed, pubDate)
+    private fun summary(id: Long, feed: String, pubDate: Long) =
+        EntrySummary(id, "e$id", feed, pubDate, unread = true, starred = false)
 
     @Test
     fun `entries of all feeds are mixed, newest first (entry-list Entries from several feeds)`() {

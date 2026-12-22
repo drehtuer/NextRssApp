@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.drehtuer.nextrss.domain.account.AccountState
 import de.drehtuer.nextrss.domain.account.Credentials
+import de.drehtuer.nextrss.domain.entry.EntryList
 import de.drehtuer.nextrss.domain.entry.Feed
 import de.drehtuer.nextrss.domain.entry.Item
 import de.drehtuer.nextrss.domain.entry.SyncPlan
@@ -39,7 +40,7 @@ class DeepLinkTest {
         container.account.loggedIn(Credentials("https://cloud.example.org", "reader", "app-password"))
         val feed = Feed(1, "Example Comic", "https://example.org/rss", null, null)
         fun item(id: Long, title: String) =
-            Item(id, 1, title, null, null, 1_764_000_000 + id, "<p>Body of $title</p>", null, null, false)
+            Item(id, 1, title, null, null, 1_764_000_000 + id, "<p>Body of $title</p>", null, null, true, false)
         container.localStore.apply(
             SyncPlan(listOf(feed), itemsToUpsert = listOf(item(10, "Episode 42"), item(11, "Episode 41"))),
         )
@@ -57,7 +58,7 @@ class DeepLinkTest {
 
     @Test
     fun theWidgetIntentOpensTheEntryAndBackLeadsToTheList() {
-        ActivityScenario.launch<MainActivity>(EntryIntents.open(context, 10)).use { scenario ->
+        ActivityScenario.launch<MainActivity>(EntryIntents.open(context, 10, EntryList.DEFAULT)).use { scenario ->
             waitFor("Body of Episode 42")
 
             // Back goes through the activity's dispatcher, as a back gesture or key does once it reaches the app. An

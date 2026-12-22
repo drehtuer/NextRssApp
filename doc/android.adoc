@@ -19,27 +19,34 @@ xref:architecture.adoc#modules[Architecture]).
 | `DataStoreCredentialStore`, `KeystoreSecretCipher`
 | <<credential-storage,Credential storage>>
 
+| `:data`
+| `DataStoreSettingsStore`
+| <<settings-storage,Settings storage>>
+
 | `:app`
 | `AppContainer`, `NextRssApplication`
 | <<wiring,Wiring>>
 
 | `:app`
-| `SyncController`, `SyncWorker`, `PushReadsWorker`, `NextRssWorkerFactory`
+| `SyncController`, `SyncWorker`, `PushChangesWorker`, `NextRssWorkerFactory`
 | <<background-work,Background work>>
 
 | `:app`
-| `MainActivity`, `NextRssNavigation`, screens and ViewModels
+| `MainActivity`, `NextRssNavigation`, `EntryIntents`, screens and ViewModels
 | <<screens,Screens>>
 
 | `:app`
-| `NextRssWidget`, `NextRssWidgetReceiver`, `RefreshAction`, `WidgetUpdates`
+| `NextRssWidget`, `NextRssWidgetReceiver`, `RefreshAction`, `WidgetUpdates`, `WidgetConfigActivity`,
+`WidgetConfigViewModel`
 | <<widget,Widget>>
 |===
 
 == Wiring
 
 `AppContainer` builds the object graph by hand. It is created once per process by `NextRssApplication` and reached
-from any `Context` through the extension `context.container`.
+from any `Context` through the extension `context.container`. Its constructor takes the coroutine scope, a `Storage`
+(database, credential store, settings store), a `Network` (login service, news service factory, image HTTP client),
+WorkManager and a clock.
 
 |===
 | Property | Type | Built from
@@ -52,6 +59,10 @@ from any `Context` through the extension `context.container`.
 | `RoomLocalStore` (`:data`)
 | database
 
+| `settings`
+| `SettingsStore` (`:domain`), `DataStoreSettingsStore` (`:data`)
+| the settings file, see <<settings-storage,Settings storage>>
+
 | `newsService`
 | `NewsService` (`:nextcloud`)
 | HTTP client, credentials of the current account
@@ -60,25 +71,25 @@ from any `Context` through the extension `context.container`.
 | `LoginFlowService` (`:nextcloud`)
 | HTTP client
 
-| `readMarks`
-| `ReadMarkPusher` (`:domain`)
-| local store, news service
+| `stateChanges`
+| `StateChangePusher` (`:domain`), a `StateChangeDelivery`
+| local store (the queue), news service
 
 | `syncEngine`
 | `SyncEngine` (`:domain`)
-| read-marks, news service, local store; a `401` calls `account.authenticationFailed()`
+| state changes, news service, local store, settings; a `401` calls `account.authenticationFailed()`
 
 | `syncController`
 | `SyncController`
 | WorkManager, created on first use
 
-| `markRead`
-| `MarkRead` (`:domain`)
-| local store, clock; afterwards requests the read-mark delivery
+| `markRead`, `markUnread`, `setStarred`
+| `MarkRead`, `MarkUnread`, `SetStarred` (`:domain`)
+| local store, clock; after a change each calls `syncController.requestPush()`
 
-| `openEntry`
-| `OpenEntry` (`:domain`)
-| local store, HTML parser, `markRead`
+| `loadEntry`
+| `LoadEntry` (`:domain`)
+| local store, HTML parser
 
 | `loginStateMachine`
 | `LoginStateMachine` (`:domain`)
@@ -86,12 +97,56 @@ from any `Context` through the extension `context.container`.
 
 | `logout`
 | `Logout` (`:domain`)
-| credential store, login service, read-marks, local store; afterwards `account.loggedOut()` and `syncController.clear()`
+| credential store, login service, state changes, local store, settings; afterwards `account.loggedOut()` and
+`syncController.clear()`. `Logout` resets the remembered lists itself (`ReaderSettings.loggedOut()`).
 
-| `entryListState`, `widgetState`
-| `Flow`
-| account state, unread entries, sync status
+| `entryListState`
+| `Flow<EntryListState>`
+| `settings.appList`, its title and entries, account state, sync status
+
+| `configureWidget`
+| `ConfigureWidget` (`:domain`)
+| settings; stores a widget's chosen list and forgets the lists of removed widgets
+
+| `allWidgets`
+| `Flow<AllWidgets>`
+| `settings.widgetLists` and, for every list a widget shows (`shownWidgetLists()`), its `WidgetState`; changes whenever
+one widget's content changes
 |===
+
+Functions:
+
+|===
+| Function | Does
+
+| `widgetState(appWidgetId)`
+| what the widget `appWidgetId` shows: its stored list (`ReaderSettings.widgetList`, all unread until one is chosen),
+following the settings, with its title and entries, the account state and the sync status
+
+| `widgetConfigState(appWidgetId)`
+| the choice the widget's configuration screen offers: ``:domain``'s `widgetConfigState()` over the account state, the
+settings and the stored folders and feeds
+
+| `showList(list)`
+| stores `list` as `settings.appList`, so the entry list shows it
+
+| `loadAccount()`
+| reads the stored account, once when the process starts
+
+| `loggedIn(credentials)`
+| stores the credentials and requests the first sync
+
+| `sync()`
+| waits for the stored account, then runs `syncEngine.sync()`; run by `SyncWorker`
+
+| `deliverChanges()`
+| waits for the stored account, then runs `stateChanges.deliver()`; run by `PushChangesWorker`
+|===
+
+`entryListState`, `widgetState(appWidgetId)` and each list of `allWidgets` are built the same way: for the latest list
+(`flatMapLatest`), they combine the
+account state, the list's title (`EntryList.title` over the stored folders and feeds), its entries
+(`localStore.entries(list)`) and the sync status, and pass them to ``:domain``'s `entryListState()` or `widgetState()`.
 
 The real container (`AppContainer.create`) uses:
 
@@ -102,10 +157,13 @@ The real container (`AppContainer.create`) uses:
 | `SupervisorJob() + Dispatchers.IO`, lives as long as the process
 
 | Database
-| `NextRssDatabase.create(context)`, file `nextrss.db`
+| `NextRssDatabase.create(context)`, file `nextrss.db`, migrated from schema 1
 
 | Credential store
 | `DataStoreCredentialStore` on `noBackupFilesDir/account.bin` with `KeystoreSecretCipher`
+
+| Settings store
+| `DataStoreSettingsStore` on `noBackupFilesDir/settings.json`
 
 | HTTP
 | one client from `NextcloudHttp.client()`, shared by Nextcloud requests and images
@@ -115,13 +173,13 @@ The real container (`AppContainer.create`) uses:
 |===
 
 Tests replace these: `TestApplication` (set for all Robolectric tests in `app/src/test/resources/robolectric.properties`)
-builds the same container with an in-memory database, the fakes of ``:domain``'s `testFixtures` and WorkManager's test
-setup.
+builds the same container with an in-memory database, the fakes of ``:domain``'s `testFixtures` (among them
+`FakeSettingsStore`) and WorkManager's test setup.
 
 `NextRssApplication`:
 
-* creates the container and starts two coroutines in its scope: loading the stored account, and redrawing the widget
-whenever `widgetState` changes;
+* creates the container and starts two coroutines in its scope: loading the stored account, and redrawing every widget
+whenever `allWidgets` changes (`WidgetUpdates.run`);
 * is WorkManager's `Configuration.Provider`, so the workers get their dependencies from the container through
 `NextRssWorkerFactory`. The default WorkManager initializer is removed in the manifest;
 * is Coil's `SingletonImageLoader.Factory` for the <<entry-view,entry view's images>>.
@@ -159,6 +217,10 @@ whenever `widgetState` changes;
 | `APPWIDGET_UPDATE`, `@xml/widget_info`
 | The widget.
 
+| `WidgetConfigActivity`
+| exported, `APPWIDGET_CONFIGURE`
+| The choice of a widget's list; the launcher starts it when a widget is placed or reconfigured.
+
 | WorkManager initializer
 | removed
 | Configured by the application instead.
@@ -195,6 +257,35 @@ same file is only possible after the first one's scope has completed, not merely
 * The Keystore is not available under Robolectric. The cipher is therefore a few lines tested on the emulator
 (`KeystoreSecretCipherTest`), and the store around it is tested with `FakeSecretCipher`.
 
+== Settings storage
+
+The reader's remembered choices, `ReaderSettings` of `:domain` (the app's list, immersive mode and each widget's list),
+are stored in one JSON file by `DataStoreSettingsStore`, which implements `SettingsStore`.
+
+|===
+| Part | Implementation
+
+| File
+| `noBackupFilesDir/settings.json` (`DataStoreSettingsStore.FILE_NAME`), managed by DataStore
+(`DataStore<ReaderSettings>`); created with `DataStoreSettingsStore.create(file, scope)`
+
+| Content
+| `ReaderSettings` as JSON (kotlinx.serialization), every setting written out, for example
+`{"appList":{"state":"STARRED","source":{"type":"folder","folderId":5}},"immersive":false,"widgetLists":{"7":{"state":"UNREAD","source":{"type":"all"}}}}`
+
+| Encryption
+| none; the file holds no secrets
+|===
+
+* While the file does not exist, `settings` emits the defaults: all unread, immersive mode off, no widget lists. That
+is the MVP's behaviour, so the first start after the update needs no migration.
+* Keys the app does not know, from a newer version that was rolled back, are ignored. A file that cannot be read is
+replaced by the defaults.
+* `update(transform)` is atomic: DataStore runs the transforms one after the other.
+* As with the credentials, only one store may exist per file in a process.
+* `DataStoreSettingsStoreTest` covers the defaults, the round trips of every setting across a restart, the removal of
+one widget's list and a broken file, under Robolectric.
+
 == Background work
 
 There is no scheduled or periodic work. Two kinds of one-off work exist, both unique by name:
@@ -208,12 +299,16 @@ There is no scheduled or periodic work. Two kinds of one-off work exist, both un
 | none: a sync without network fails at once and says so
 | yes, falls back to normal work when out of quota
 
-| `"push-reads"` (`PushReadsWorker`)
-| each entry marked read
+| `"push-changes"` (`PushChangesWorker`)
+| `SyncController.requestPush()`, after each state change on the device: read, unread, star, unstar
 | `APPEND_OR_REPLACE`
 | network connected
 | yes, with the same fallback
 |===
+
+`PushChangesWorker` runs `AppContainer.deliverChanges()`, that is ``:domain``'s `StateChangePusher`. It sends the
+queued changes in up to four requests (read, unread, star, unstar) and removes exactly the ops the server confirmed, see
+xref:architecture.adoc#state-change-queue[state change queue].
 
 Worker results:
 
@@ -228,25 +323,30 @@ Worker results:
 | `SyncResult.Failure(error)`
 | `failure()` with output data `error` = `connectivity`, `authentication` or `server` (plus `status` for a server error); a sync is not retried, the user decides
 
-| `PushReadsWorker`
+| `PushChangesWorker`
 | delivered
 | `success()`
 
-| `PushReadsWorker`
+| `PushChangesWorker`
 | `Connectivity`
 | `retry()` with WorkManager's backoff
 
-| `PushReadsWorker`
+| `PushChangesWorker`
 | `Authentication`, `Server`
-| `failure()`; the read-marks stay queued and go out with the next sync
+| `failure()`; the changes stay queued and go out with the next sync
 |===
 
 Both workers wait until the stored account is loaded, because a worker can start a fresh process (for example after
 the widget's refresh button was pressed).
 
+The MVP build delivered read-marks with `PushReadsWorker` under the unique name `"push-reads"`. A request it queued can
+still be in WorkManager's database after the update. `NextRssWorkerFactory` therefore also maps the old class name
+`de.drehtuer.nextrss.sync.PushReadsWorker` (`LEGACY_PUSH_READS_WORKER`) to a `PushChangesWorker`, so that request runs
+once more and delivers the queue, which the database migration kept.
+
 `SyncController.status` maps the `WorkInfo` of `"sync"` to the xref:architecture.adoc#sync-status[sync status] that the
-entry list and the widget observe. `SyncController.clear()` cancels both kinds of work and prunes finished work; logout
-calls it, so a new account starts without the old one's failure.
+entry list and the widget observe. `SyncController.clear()` cancels `"sync"`, `"push-changes"` and the old
+`"push-reads"`, and prunes finished work; logout calls it, so a new account starts without the old one's failure.
 
 == Screens
 
@@ -264,12 +364,16 @@ transitions are listed in xref:architecture.adoc#screens-and-transitions[Archite
 | `EntriesRoute`
 | `EntryListScreen`
 | `EntryListViewModel`
-| exposes `container.entryListState`; refresh = `syncController.requestSync()`
+| exposes `container.entryListState`, which shows `settings.appList`, and the drawer's `sourceTree()` of the stored
+folders, feeds and unread counts; a chosen source or filter is stored in `settings.appList`; refresh =
+`syncController.requestSync()`
 
-| `EntryRoute(itemId)`
+| `EntryRoute(itemId, list)`
 | `EntryScreen`
 | `EntryViewModel`
-| runs `OpenEntry` once, on `Dispatchers.Default`
+| opens an `EntryPagerSession` over `list` at `itemId`, or restores it from its `SavedStateHandle`; one
+`loadEntry(id)` flow per page, collected on `Dispatchers.Default` while the page is shown; reports the settled page
+to the session, which marks it read
 
 | `SettingsRoute`
 | `SettingsScreen`
@@ -281,6 +385,11 @@ transitions are listed in xref:architecture.adoc#screens-and-transitions[Archite
 | —
 |
 |===
+
+`EntryRoute.list` is an `EntryList`, a serializable class rather than a basic type, so the route declares its
+navigation type in `EntryRoute.typeMap` (`EntryListNavType`). The type writes the list as its JSON
+(`EntryListCodec`), URI-encoded in the route and as a string in the arguments' bundle. The entry list opens a row with
+the list it shows; a widget row opens it with the widget's list (see <<deep-links,Deep links>>).
 
 The screens are stateless composables that take a state and callbacks, so each state is tested on its own with the
 Compose UI test on Robolectric. User-visible text is in `res/values/strings.xml`. Their look is described in
@@ -301,8 +410,66 @@ retry it.
 * When the login succeeds, `AppContainer.loggedIn()` stores the credentials and starts the first sync; the navigation
 then shows the entry list.
 
+=== Entry list
+
+* The top bar shows the list's title (`EntryListState.title`: "All feeds", the folder name or the feed title). Its
+navigation icon opens a Material 3 `ModalNavigationDrawer`, and the settings action is at its end.
+* The drawer (`SourceDrawer`) shows the rows of `SourceTree.rows` in their order: "All feeds", each folder followed by
+its feeds, indented, then the feeds without a folder. Every row shows its unread count, also 0. The row of the current
+source is selected and its icon is a checkmark; the others show an inbox, folder or feed icon. Choosing a row closes
+the drawer and calls `EntryListViewModel.chooseSource`, which keeps the state filter.
+* Below the top bar a `SingleChoiceSegmentedButtonRow` offers Unread, Read and Starred. The active segment is selected
+and shows Material's checkmark; choosing another calls `chooseFilter`, which keeps the source.
+* Both choices only rewrite `ReaderSettings.appList` (`settings.update`). The list follows the stored value through
+`container.entryListState`, so the chosen list is the same after the ViewModel is recreated and after a restart
+(entry-list "Remembered list").
+* Rows: an unread title is `onSurface` in medium weight, a read title `onSurfaceVariant` in normal weight, and a read
+row carries the state description "Read" for screen readers. A starred row ends with a filled star icon (content
+description "Starred"), so read and starred are not told by colour alone.
+* The empty state names what is missing from `EntryListState.emptyKind`: "Nothing unread", "Nothing read recently"
+(the Read list holds only the entries of the sync window) or "Nothing starred", each with "Pull down to refresh.".
+
 === Entry view
 
+* The entry view is a `HorizontalPager` over the session's `PagerSnapshot`: the ids of the list the entry was opened
+from, taken once when the view opened, starting at the opened entry. `beyondViewportPageCount = 0`, so the pager
+composes no page beyond the visible ones, and a page asks for its entry (`EntryViewModel.page(id)`) only when it is
+composed. Until the snapshot is taken the view shows progress.
+* The pager reports `settledPage` (a `snapshotFlow`), not `currentPage`, so only the page it comes to rest on is
+passed to `EntryPagerSession.onSettled` and marked read, never one it passes while swiping. Swiping beyond the first
+or the last entry leaves it shown (entry-view "End of the list").
+* `EntryViewModel` keeps the snapshot and the entries kept unread in its `SavedStateHandle` (`pager.itemIds`,
+`pager.startPage`, `pager.keptUnread`). After a process death it rebuilds the session from them instead of reading
+the list again, so the pages and the kept entries are the same; the pager's own state restores the current page.
+* When the entry the view was opened at is missing, the view returns to the entry list with "This entry is no longer
+available". An entry that is missing on another page, for example because a sync removed it, says so on its page,
+and the view stays.
+* Back, from the top bar or the system, leads to the entry list, whichever entry is shown (entry-view "Back after
+swiping").
+* The top bar's actions apply to the entry of the current page (`EntryTopBar.kt`). The star is an
+`IconToggleButton` (filled or outlined star, on or off for screen readers) that calls `SetStarred`. "Open in browser"
+starts `ACTION_VIEW` on the entry's link. The overflow menu holds "Mark unread", enabled while the entry is read, which
+calls `EntryPagerSession.onMarkUnread`, and "Share", which starts the `Intent.createChooser` of an `ACTION_SEND`
+(`text/plain`, the title and the link on two lines in `EXTRA_TEXT`, the title in `EXTRA_SUBJECT` and `EXTRA_TITLE`;
+`EntryLinks`). Open in browser and share are left out when the entry has no link. Without an app for an intent
+nothing happens.
+* Immersive reading mode: `EntryViewModel` runs ``:domain``'s `ImmersiveMode`, starting from `settings.immersive`
+before the pages are shown, and stores the preference when the toggle changes it. The toggle is the "Immersive
+reading" item of the overflow menu, checked while it is on. In `HIDDEN` the top bar is left out and the system bars
+are hidden; in `SHOWN` the top bar is drawn over the content, so the text does not move when it comes and goes.
+While immersive, the content starts a top bar's height (`TopBarHeight`) lower, so the bar shown after a tap leaves the
+feed name and the title clear; the space scrolls away with the content. Without the top bar the content keeps clear
+of the camera cutout (`WindowInsets.displayCutout`), and the side margins stay.
+* `SystemBarsEffect` maps `ImmersiveState.controlsVisible` onto the window's `WindowInsetsControllerCompat`: `show` or
+`hide` of `systemBars()` with `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`, so a swipe from an edge brings the bars back for
+a moment and the edge back gesture keeps working. When the entry view leaves the composition, the effect shows the
+bars again (design.md §8 "Leave"); the ViewModel is cleared with the entry view, and the next one starts from the
+stored preference, so `:app` does not send `LEAVE`.
+* Each page reports a tap with `detectTapGestures` on the page itself. Links, attachment buttons and images take their
+taps first (an image consumes its touch), so only a tap outside them sends `TAP_CONTENT`. A `NestedScrollConnection`
+on the screen sends `SCROLL` for every scroll of the content or the pager.
+* Marking read, marking unread and starring run in `AppContainer.scope`, not in the ViewModel's scope, so a change
+made right before the user leaves the entry view is not cancelled with it.
 * Content blocks from `:domain` are rendered natively, not in a WebView: paragraphs and headings as text, list items
 with bullet or number and indentation by depth, quotes with a bar, rules as dividers, attachments as buttons.
 * `RichText` becomes an `AnnotatedString`. Bold, italic and code become span styles, and links become
@@ -317,12 +484,32 @@ list, 24 dp around a rule, 8 dp extra above a heading.
 cleared when the entry view is left, so reopening an entry loads its images from the network again. `http://` image
 URLs were already rewritten to `https://` by the parser in `:domain`.
 
-=== Deep link
+=== Deep links
 
-`EntryIntents.open(context, itemId)` builds the intent a widget row sends: `MainActivity` with the data URI
-`nextrss://entry/<id>`. Putting the id in the URI makes each row's pending intent distinct. `MainActivity` reads it in
-`onCreate` (not after a configuration change, when the entry is already open) and in `onNewIntent`. The navigation
-then opens the entry on top of the entry list. Other intents carry no entry (`EntryIntents.itemId` returns `null`).
+The widget opens `MainActivity` with an intent from `EntryIntents`. Everything is in the data URI, so the intents of
+different entries or lists are different pending intents. The list is the JSON of an `EntryList` (`EntryListCodec`),
+for example `{"state":"STARRED","source":{"type":"feed","feedId":3}}`, URI-encoded.
+
+|===
+| Sent by | Intent | `DeepLink` | The navigation
+
+| widget row
+| `EntryIntents.open(context, itemId, list)`: `nextrss://entry/<itemId>?list=<json>`
+| `Entry(itemId, list)`
+| opens `EntryRoute(itemId, list)` on top of `EntriesRoute`; Back leads to the entry list, which shows the app's own
+list, not the widget's
+
+| widget header
+| `EntryIntents.showList(context, list)`: `nextrss://list?list=<json>`
+| `ShowList(list)`
+| `container.showList(list)` stores the list as `appList`, then everything above `EntriesRoute` is closed
+|===
+
+`EntryIntents.parse(intent)` reads the link. An entry link without a readable list, as the MVP's widget sent it, opens
+the entry from the default list. A list link without a readable list, and any other intent, carries nothing (`null`).
+`MainActivity` reads the link in `onCreate` (not after a configuration change, when it is already shown) and in
+`onNewIntent`, and hands it to `NextRssNavigation` as a `StateFlow<DeepLink?>`. While the account is logged out, the
+login stays and the link is dropped.
 
 === Licenses
 
@@ -332,16 +519,26 @@ be updated when a distributed dependency is added.
 
 == Widget
 
-A Glance app widget (`NextRssWidget`, receiver `NextRssWidgetReceiver`).
+A Glance app widget (`NextRssWidget`, receiver `NextRssWidgetReceiver`). Every placed widget, an _instance_ with its own
+`appWidgetId`, shows its own list (home-widget "Widget shows its own list"); the lists are `ReaderSettings.widgetLists`,
+see xref:architecture.adoc#widget[Widget] for the decisions behind them.
 
-* `provideGlance` collects `container.widgetState`, so the widget shows the same entries and sync status as the entry
-list. The layout per xref:architecture.adoc#widget[widget state] is the composable `WidgetContent`.
-* Header: the app name (tap opens the app), a sync-problem icon after a failed refresh, and either a progress indicator
-while a sync is `Running` or the refresh button. The button's `RefreshAction` requests the unique sync.
-* Rows show title (or "(untitled)") and feed. A tap opens `EntryIntents.open(context, itemId)`.
+* `provideGlance(context, id)` turns the `GlanceId` into the `appWidgetId` (`GlanceAppWidgetManager.getAppWidgetId`)
+and collects `container.widgetState(appWidgetId)`. The layout per xref:architecture.adoc#widget[widget state] is the
+composable `WidgetContent`.
+* Header: the list's source ("All feeds", a folder or a feed) above its state filter ("Unread" or "Starred"), whose tap
+opens the widget's list in the app (`EntryIntents.showList`); the app name, which opens just the app, before the
+account is read and while logged out. Then a sync-problem icon after a failed refresh, and either a progress
+indicator while a sync is `Running` or the refresh button. The button's `RefreshAction` requests the unique sync.
+* Rows show title (or "(untitled)") and feed, and a star for a starred entry. A tap opens
+`EntryIntents.open(context, itemId, list)` with the widget's list.
+* An empty list says "Nothing unread" or "Nothing starred", after its filter; the refresh button stays.
 * Without an account, the whole area below the header says so and opens the app, which shows the login.
-* Redraws: `WidgetUpdates.run` in `NextRssApplication` calls `updateAll()` whenever `widgetState` changes, for example
-after a sync, after an entry was read, or after logout. There is no update period (`updatePeriodMillis="0"`).
+* Redraws: `WidgetUpdates.run` in `NextRssApplication` calls `updateAll()` whenever `allWidgets` changes: after a sync,
+after an entry was read, marked unread, starred or unstarred, after a widget's list was chosen, and after logout. Each
+instance then recomputes its own list. There is no update period (`updatePeriodMillis="0"`).
+* Removing a widget: `NextRssWidgetReceiver.onDeleted` has `configureWidget.removed(ids)` forget the lists of the
+removed instances (`ReaderSettings.withoutWidget`), then lets Glance clean up its own state.
 * Size (`res/xml/widget_info.xml`): minimum 180 × 110 dp, resizable down to 110 × 110 dp, 3 × 3 cells by default.
 
 [[widget-preview]]
@@ -374,6 +571,26 @@ layout, its colours or strings, redraw them and check them in:
 
 The launcher loads `previewImage` through the app's resources in the device configuration, so the `night` variant
 is picked in dark mode like any other resource; the test checks that resolution, not a particular launcher.
+
+[#widget-configuration]
+=== Widget configuration
+
+`widget_info.xml` names `WidgetConfigActivity` in `android:configure`, and `android:widgetFeatures="reconfigurable"`
+lets the launcher open it again for a placed widget (home-widget "Changing the widget's list").
+`configuration_optional` is left out on purpose: the spec asks for the choice when a widget is placed.
+
+* The launcher starts the activity with the widget's `EXTRA_APPWIDGET_ID`. Without one it finishes at once. Otherwise
+it sets `RESULT_OK` for that id before showing anything, so every way out answers `RESULT_OK`: `RESULT_CANCELED` would
+make the launcher drop a widget being placed.
+* `WidgetConfigScreen` shows the state filters and the sources of ``:domain``'s `WidgetConfigState.Choosing` as radio
+rows, feeds in a folder indented, without unread counts. While logged out the only source is "All feeds" and a note
+asks to log in. *Done* is enabled once the account is read.
+* `WidgetConfigViewModel` starts from the preselection (all unread for a new widget, the current list on
+reconfiguration) and keeps what the user selects. *Done* stores it with `configureWidget(appWidgetId, list)` in the
+container's scope, so the store finishes after the activity is gone. *Cancel*, the close button and Back store nothing.
+* When the activity is gone for good (`onCleared`), the view model waits for the store, then redraws all widgets
+(`updateAll()`). This also draws a widget that was just placed and cancelled, as the launcher sends no update for a
+widget with a configuration activity.
 
 == Look
 
@@ -442,7 +659,7 @@ mock-up; Compose text has no rounded span backgrounds.
 
 | Robolectric
 | `app/src/test`, `data/src/test`
-| container, workers, sync controller, every screen state, ViewModels, navigation, widget content and actions, Room store, credential store
+| container, workers, sync controller, every screen state, ViewModels, navigation, widget content, instances, actions and configuration activity, Room store, credential store
 
 | Instrumented (API 37 emulator)
 | `data/src/androidTest`, `app/src/androidTest`
@@ -450,5 +667,5 @@ mock-up; Compose text has no rounded span backgrounds.
 
 | On device (Pixel 10a)
 | manual
-| browser login handoff, widget on the launcher, end-to-end sync (tasks.md 11.3–11.5)
+| browser login handoff, widgets on the launcher (placing, reconfiguring, removing), end-to-end sync (tasks.md 11.3–11.5)
 |===

@@ -3,8 +3,9 @@ ifndef::env-github[]
 include::.attributes-page.adoc[]
 endif::[]
 
-NextRss shows the unread entries of a https://github.com/nextcloud/news[Nextcloud News] account in an app and a
-home-screen widget, and sends read-marks back to the server. This document describes how the app is built, the state
+NextRss shows the entries of a https://github.com/nextcloud/news[Nextcloud News] account in an app and in home-screen
+widgets, filtered by state (unread, read, starred) and source (all feeds, a folder, a feed), and sends read, unread and
+starred changes back to the server. This document describes how the app is built, the state
 machines that drive it and the transitions between its screens. The adapters have their own documents:
 
 * xref:nextcloud.adoc[Nextcloud adapter]: login and sync over HTTPS.
@@ -22,7 +23,7 @@ the code disagree, the code is right and this document has to be fixed.
    |   \
    |    \--> :nextcloud   Kotlin/JVM: Retrofit/OkHttp client for News API v1-3 and Login Flow v2
    v           |
-  :data        |          Android library: Room stores, DataStore credential store, Keystore cipher
+  :data        |          Android library: Room stores, DataStore credential and settings stores, Keystore cipher
    |           |
    v           v
   :domain                 Kotlin/JVM: all decisions (state machines, sync, parsing) and the interfaces the others implement
@@ -33,8 +34,8 @@ the code disagree, the code is right and this document has to be fixed.
 
 | `:domain`
 | Kotlin/JVM
-| Login state machine, account state, sync engine and reconciliation, mark-read, open-entry and logout use cases, HTML → content blocks, entry list and widget state, interfaces (`EntryStore`, `PendingOpStore`, `CredentialStore`, `SecretCipher`, `NewsService`, `LoginFlowService`, `ReadMarkDelivery`, `LocalData`)
-| Jsoup, kotlinx.coroutines
+| Login state machine, account state, the list model (`EntryList`, `sourceTree()`), sync engine, reconciliation and state change delivery (`StateChangePusher`), use cases (`MarkRead`, `MarkUnread`, `SetStarred`, open-entry, logout), reader settings and `resolveLists()`, HTML → content blocks, entry list and widget state, interfaces (`EntryStore`, `PendingOpStore`, `CredentialStore`, `SecretCipher`, `NewsService`, `LoginFlowService`, `StateChangeDelivery`, `SettingsStore`, `LocalData`)
+| Jsoup, kotlinx.coroutines, kotlinx.serialization
 
 | `:nextcloud`
 | Kotlin/JVM
@@ -43,12 +44,12 @@ the code disagree, the code is right and this document has to be fixed.
 
 | `:data`
 | Android library
-| `RoomLocalStore` (`EntryStore`, `PendingOpStore`, `LocalData`), `DataStoreCredentialStore`, `KeystoreSecretCipher`
+| `RoomLocalStore` (`EntryStore`, `PendingOpStore`, `LocalData`), `DataStoreCredentialStore`, `DataStoreSettingsStore` (`SettingsStore`), `KeystoreSecretCipher`
 | `:domain`, Room, DataStore
 
 | `:app`
 | Android application
-| `AppContainer`, `NextRssApplication`, workers, `SyncController`, screens and ViewModels, widget
+| `AppContainer`, `NextRssApplication`, workers, `SyncController`, screens and ViewModels (the entry list with its source drawer and filter control, the entry pager with its actions and immersive mode), widget
 | all of the above, Compose, WorkManager, Glance, Coil
 |===
 
@@ -59,9 +60,108 @@ Rules (see also xref:../.claude/CLAUDE.adoc[`.claude/CLAUDE.adoc`]):
 between Android APIs and `:domain`.
 * Objects are wired by hand in `AppContainer`; there is no DI framework.
 
+== Lists and filters
+
+Every list of entries, the in-app list, the entry pager and each widget, is an `EntryList` in `:domain`: a state filter
+combined with a source. Two lists show the same entries exactly when they are equal.
+
+|===
+| State filter | Entries | | Source | Entries
+
+| `UNREAD` (default)
+| `item.unread`
+|
+| `All` (default)
+| every feed
+
+| `READ`
+| not `item.unread`; only the read entries kept on the device (see <<sync-window,sync window>>)
+|
+| `Folder(folderId)`
+| the feeds whose `folderId` is `folderId`
+
+| `STARRED`
+| `item.starred`, read or unread
+|
+| `Feed(feedId)`
+| that feed only
+|===
+
+* `EntryList.matches(item, feed)` is the rule. `EntryStore.entries(list)` returns the matching entries in
+`ENTRY_ORDER` (newest `pubDate` first, then highest id). The Room query has the same semantics; the shared contract test
+`EntryStoreContract` in ``:domain``'s `testFixtures` runs the same cases against the in-memory fake and Room, so the SQL
+and `matches()` cannot drift apart.
+* `EntryList.resolve(folders, feeds)` replaces a folder or feed that no longer exists by `All` with the same state
+filter. `SyncEngine` runs `resolveLists()` over the remembered lists after every sync (see <<data-flows,data flows>>),
+so a source that reappears later does not bring a stale choice back.
+* `EntryList.title(folders, feeds)` is `ListTitle.AllFeeds` (translated by the UI), or `ListTitle.Named` with the
+folder name or feed title. An unknown source is named like the list it resolves to.
+* `EntryList` is `@Serializable`; navigation routes, the widget configuration and the settings file carry it as JSON,
+for example `{"state":"STARRED","source":{"type":"feed","feedId":3}}`.
+* The empty state of a list names what is missing: `EmptyKind.NOTHING_UNREAD`, `NOTHING_READ` or `NOTHING_STARRED`,
+from the list's state filter.
+
+*The drawer* is `sourceTree(folders, feeds, unreadCounts)`. `EntryStore.unreadCounts()` gives the raw number of unread
+items per feed; the grouping is a decision and therefore in `:domain`, not in SQL:
+
+[source,text]
+----
+  All feeds                     total of all feeds' counts
+  <folder>                      sum of its feeds; folders by name, ignoring case, then by id
+      <feed of the folder>      feeds by title, ignoring case, then by id
+  <feed without a folder>       also feeds whose folderId names no stored folder
+----
+
+`SourceTree.rows` flattens this into the drawer's rows (`source`, `title`, `unreadCount`, indentation `level` 0 or 1).
+Without folders and feeds, for example while logged out, the only row is All feeds.
+
+*Remembered choices* are `ReaderSettings` behind the `SettingsStore` interface: `appList` (the list the app shows),
+`immersive` (the reading mode) and `widgetLists` (the list of each widget by `appWidgetId`). The defaults, all unread,
+immersive off and no widget lists, are the MVP's behaviour. A widget without an entry shows all unread
+(`widgetList(id)`). Logout applies `ReaderSettings.loggedOut()`: the app list becomes the default and every widget's
+source `All`, keeping each state filter, because the next account has other ids; the reading mode stays.
+
+== State change queue
+
+Reading, marking unread, starring and unstarring take effect on the device at once and wait in the persistent queue
+until Nextcloud confirms them. The use cases `MarkRead`, `MarkUnread` and `SetStarred` call `EntryStore.setRead` or
+`EntryStore.setStarred`, which update the item's flag and upsert its `PendingOp` in one transaction, and then run their
+`onChanged` hook (prompt delivery and widget update). Setting the value an item already has, or an item that is not
+stored, changes nothing, queues nothing and does not run `onChanged`.
+
+A `PendingOp` is `(itemId, kind, value, createdAt)` with `kind` `READ` or `STARRED`; `value` true means read or
+starred. The queue keeps one op per `(itemId, kind)`, the latest:
+
+|===
+| Done on the device before delivery | Queue | Sent
+
+| read
+| `(READ, true)`
+| `read`
+
+| read, then marked unread
+| `(READ, false)`, the later op replaces the earlier one
+| `unread`
+
+| read, then starred
+| `(READ, true)` and `(STARRED, true)`
+| `read`, then `star`
+
+| marked unread while `(READ, true)` is being sent
+| the newer `(READ, false)` replaces it
+| `read` (in flight), then `unread` on the next delivery
+|===
+
+There is no cancellation of opposite ops: a cancelled op that is already in flight would be applied by the server while
+the user's later change was lost. `StateChangePusher` groups the ops into up to four requests, sent in the order
+`read`, `unread`, `star`, `unstar` (`StateChange`, mapped from an op by `PendingOp.change`). After each confirmed
+request it removes exactly the ops it sent, equal in all four fields, so an op that replaced one of them meanwhile
+stays queued. The first failure stops the delivery; ops confirmed before it are not sent again. Repeated deliveries
+are harmless, because the server's state changes are idempotent.
+
 == State machines
 
-The app's behaviour is driven by six state machines. Each one has a defined state for every input; inputs a state does
+The app's behaviour is driven by eight state machines. Each one has a defined state for every input; inputs a state does
 not handle are ignored and leave the state unchanged.
 
 |===
@@ -80,8 +180,16 @@ not handle are ignored and leave the state unchanged.
 | `Idle`, `Running`, `Failed(error)`
 
 | <<entry-view,Entry view>>
-| `:app` `EntryViewModel`
+| `:domain` `LoadEntry`, one per page
 | `Loading`, `Shown`, `Missing`
+
+| <<entry-pager,Entry pager>>
+| `:domain` `EntryPagerSession`, per entry of the session
+| `Unread`, `Read`, `KeptUnread`
+
+| <<immersive-mode,Immersive mode>>
+| `:domain` `ImmersiveMode`
+| `OFF`, `HIDDEN`, `SHOWN`
 
 | <<logout-dialog,Logout dialog>>
 | `:app` `SettingsViewModel`
@@ -342,15 +450,19 @@ A failure stays visible until the next sync succeeds. Logout cancels and prunes 
 
 === Entry view
 
-`EntryViewModel` opens the entry once with the `OpenEntry` use case, which loads it, turns its body into content blocks
-and marks it read.
+Each page of the entry view loads its entry with the `LoadEntry` use case when the page is first composed. Its `Flow`
+turns the entry's body and enclosure into content blocks and emits again whenever the stored entry changes, for
+example when it is starred or marked unread; the blocks are parsed again only when the body, link or enclosure
+changed. `LoadEntry` does not mark anything read; the <<entry-pager,entry pager>> decides that.
 
 [source,mermaid]
 ----
 stateDiagram-v2
     [*] --> Loading
-    Loading --> Shown: entry stored, marked read
+    Loading --> Shown: entry stored
     Loading --> Missing: entry not stored
+    Missing --> Shown: entry stored later
+    Shown --> Shown: entry changed (state, or content from a sync)
 ----
 
 The content blocks come from `EntryContent`, which parses the body with `HtmlContentParser` and adds the enclosure.
@@ -358,8 +470,103 @@ An image enclosure comes first unless the body already shows it: as one of its i
 around one of them, since feeds like Work Chronicles show a resized copy that links to the original. An image block
 keeps the target of the link it is wrapped in for that check. Other enclosures become a link after the content.
 
-`Shown` keeps the loaded entry, so the entry stays readable although marking it read removed it from the database.
-`Missing` makes the screen return to the entry list with the message "This entry is no longer available".
+`Shown` keeps the last loaded entry when a sync removes it, so the entry stays readable while it is open. `Missing`
+on the page of the entry the view was opened at makes the screen return to the entry list with the message "This
+entry is no longer available"; on any other page the page says so, and the view stays.
+
+=== Entry pager
+
+`EntryPagerSession` is one visit of the entry view. When it opens, it takes a `PagerSnapshot`: the ids of the list the
+entry was opened from (`EntryStore.entryIds(list)`), read once, and the page of the opened entry. An entry that is no
+longer in its list is shown on its own. The pages stay the same while the entry view is open, so entries read while
+swiping stay where they were, and the pager stops at the first and the last entry. The ViewModel keeps the snapshot
+and the entries kept unread in its `SavedStateHandle`, so they survive process death.
+
+Within a session each entry is in one of three states. Only the page the pager settles on is marked read
+(`onSettled(page)`), never a prefetched neighbour. An entry the user marks unread (`onMarkUnread(itemId)`) is kept
+unread until the entry view is left; a new session starts with nothing kept unread.
+
+[source,mermaid]
+----
+stateDiagram-v2
+    [*] --> Unread: page of an unread entry
+    [*] --> Read: page of a read entry
+    Unread --> Read: settled / MarkRead
+    Unread --> KeptUnread: mark unread
+    Read --> Read: settled
+    Read --> KeptUnread: mark unread / MarkUnread
+    KeptUnread --> KeptUnread: settled, mark unread
+    KeptUnread --> [*]: entry view left
+----
+
+|===
+| State \ event | `onSettled(page)` | `onMarkUnread(itemId)`
+
+| `Unread`
+| `Read`, `MarkRead` runs (flag, queued op, `onChanged`)
+| `KeptUnread`, nothing to change on the item
+
+| `Read`
+| ignored: the entry is already read
+| `KeptUnread`, `MarkUnread` runs
+
+| `KeptUnread`
+| ignored: the entry is not marked read again
+| ignored: the entry is already unread
+|===
+
+The calls of a session run one after another, so a mark unread right after opening cannot be overtaken by the
+mark-read of the same page.
+
+=== Immersive mode
+
+The immersive reading mode of the entry view, `ImmersiveMode.transition(state, event)` in `:domain`. `transition`
+returns the next state and, for `TOGGLE`, the preference to store in `settings.immersive`. An entry view starts in
+`HIDDEN` when the preference is on, otherwise in `OFF` (`ImmersiveMode.start`), so the next entry and the next app
+start are immersive again until the user turns it off.
+
+[source,mermaid]
+----
+stateDiagram-v2
+    [*] --> OFF: preference off
+    [*] --> HIDDEN: preference on
+    OFF --> HIDDEN: TOGGLE / store on
+    HIDDEN --> OFF: TOGGLE / store off
+    SHOWN --> OFF: TOGGLE / store off
+    HIDDEN --> SHOWN: TAP_CONTENT
+    SHOWN --> HIDDEN: TAP_CONTENT or SCROLL
+    HIDDEN --> OFF: LEAVE
+    SHOWN --> OFF: LEAVE
+----
+
+Every (state, event) pair, as `ImmersiveModeTest` checks them. "—" means the event is ignored.
+
+|===
+| State \ event | `TOGGLE` | `TAP_CONTENT` | `SCROLL` | `LEAVE`
+
+| `OFF`
+| `HIDDEN`, store on
+| —
+| —
+| —
+
+| `HIDDEN`
+| `OFF`, store off
+| `SHOWN`
+| —
+| `OFF`, preference kept
+
+| `SHOWN`
+| `OFF`, store off
+| `HIDDEN`
+| `HIDDEN`
+| `OFF`, preference kept
+|===
+
+* `ImmersiveState.controlsVisible` (`OFF`, `SHOWN`) says whether the app bar, its actions and the system bars are
+shown; `ImmersiveState.immersive` (`HIDDEN`, `SHOWN`) is the state of the toggle.
+* `TAP_CONTENT` is a tap on the page background, after links and images consumed their own taps.
+* `LEAVE` restores the system bars when the entry view is left; the stored preference stays on.
 
 === Logout dialog
 
@@ -384,7 +591,11 @@ navigation shows the login.
 
 === Widget
 
-`widgetState()` in `:domain` derives the widget's state from the account, the unread entries and the sync status.
+Every placed widget, by its `appWidgetId`, shows its own list: `ReaderSettings.widgetList(appWidgetId)`, the stored
+list, or all unread for a widget that has none (home-widget "Widget shows its own list"). `widgetState()` in `:domain`
+derives one widget's state from the account, the widget's `EntryList` and its title, the list's entries and the sync
+status; the app computes it per instance (xref:android.adoc#widget[Widget]). A widget offers the state filters
+`WIDGET_STATE_FILTERS`, Unread and Starred.
 
 |===
 | Account | Widget state | Shown
@@ -398,9 +609,53 @@ navigation shows the login.
 | "No Nextcloud account is connected. Tap to log in."
 
 | `LoggedIn`, `NeedsReconnect`
-| `Entries(entries, refreshing, failed)`
-| up to 50 entries, or "Nothing unread"; refresh button, progress while `Running`, error icon while a problem is reported
+| `Entries(list, title, entries, refreshing, failed)`
+| the list's title and state filter in the header; up to 50 entries with a star marker on starred ones, or the empty state of `emptyKind` ("Nothing unread", "Nothing starred"); refresh button, progress while `Running`, error icon while a problem is reported
 |===
+
+The lists come and go with the widgets (home-widget "Choosing the widget's list", "Changing the widget's list"):
+
+|===
+| Event | Decided in `:domain` | Stored
+
+| Widget placed, list chosen
+| `widgetConfigState()` preselects all unread (the widget has no stored list yet)
+| `ConfigureWidget(appWidgetId, list)`: `withWidgetList`
+
+| Widget placed, choice cancelled
+| as above
+| nothing: the widget shows all unread
+
+| Widget reconfigured, list chosen
+| `widgetConfigState()` preselects the widget's current list
+| `ConfigureWidget(appWidgetId, list)` replaces it
+
+| Widget reconfigured, choice cancelled
+| as above
+| nothing: the widget keeps its list
+
+| Widget removed
+| -
+| `ConfigureWidget.removed(ids)`: `withoutWidget` for each
+
+| Sync, folder or feed gone
+| `resolveLists()`
+| the widget's source becomes all feeds, the state filter stays
+
+| Logout
+| `ReaderSettings.loggedOut()`
+| every widget's source becomes all feeds, the state filter stays
+|===
+
+`widgetConfigState(account, settings, appWidgetId, folders, feeds)` is `Loading` until the account is read, then
+`Choosing(preselected, sources, loggedOut, states)`. The sources are the rows of `sourceTree()` without counts: all
+feeds, each folder followed by its feeds, then the feeds without a folder. While logged out no folders or feeds are
+known, so the only source is all feeds (home-widget "Placed while logged out"). The preselection is the widget's list
+with a state a widget cannot show (Read) replaced by Unread and a source that is not offered replaced by all feeds.
+`ConfigureWidget` refuses a list with a state outside `WIDGET_STATE_FILTERS`.
+
+`shownWidgetLists(settings)` is every list a placed widget shows: each stored list, and all unread for the widgets
+without one. The app watches the state of each of them to know when to redraw the widgets.
 
 == Screens and transitions
 
@@ -416,8 +671,13 @@ stateDiagram-v2
     Login --> Browser: Connect, Open the browser again
     Browser --> Login: user returns to the app
     Login --> EntryList: login completed
+    EntryList --> EntryList: source chosen in the drawer, filter chosen
     EntryList --> EntryView: row tapped
-    EntryView --> EntryList: back, or entry missing
+    EntryView --> EntryView: swipe, star, mark unread, immersive mode
+    EntryView --> Browser: open in browser, link or attachment
+    EntryView --> ShareSheet: share
+    ShareSheet --> EntryView: shared or cancelled
+    EntryView --> EntryList: back, or opened entry missing
     EntryList --> Settings: settings action
     Settings --> EntryList: back
     Settings --> Licenses: Licenses
@@ -430,7 +690,7 @@ stateDiagram-v2
     Widget --> EntryList: header tapped, logged in
 ----
 
-`Blank` is the moment it takes to read the stored account: the activity draws nothing until the account is no longer
+`Browser` and `ShareSheet` are other apps; the app stays on the entry view behind them. `Blank` is the moment it takes to read the stored account: the activity draws nothing until the account is no longer
 `Loading`. The start destination is chosen once, from the first loaded account state.
 
 === Transition table
@@ -477,10 +737,34 @@ Every input each screen accepts and where it leads. "Stack" is the back stack af
 | Entry list when it was opened by Reconnect
 
 | Entry list
-| row tapped
-| Entry view
-| EntryList, EntryView
+| menu icon
+| Entry list, drawer open
+| unchanged
+| the drawer lists all feeds, the folders with their feeds and the feeds without folder, with unread counts
+
+| Entry list, drawer open
+| source chosen
+| Entry list of that source, drawer closed
+| unchanged
+| the state filter stays; the list is stored as `appList`
+
+| Entry list, drawer open
+| back, scrim tapped, or swipe
+| Entry list, drawer closed
+| unchanged
 |
+
+| Entry list
+| filter chosen (Unread, Read, Starred)
+| Entry list with that filter
+| unchanged
+| the source stays; the list is stored as `appList`
+
+| Entry list
+| row tapped
+| Entry view at that entry
+| EntryList, EntryView
+| the pages are the list's entries at this moment
 
 | Entry list
 | pull down
@@ -507,22 +791,52 @@ Every input each screen accepts and where it leads. "Stack" is the back stack af
 |
 
 | Entry view
-| back (top bar or system)
+| back (top bar or system, also in immersive mode)
 | Entry list
 | EntryList
-| the entry is gone from the list, it was marked read
+| the list shows the entries' new state: entries read while swiping have left the Unread list; the system bars are shown again
 
 | Entry view
-| state `Missing`
+| swipe sideways
+| Entry view at the next or previous entry
+| unchanged
+| the settled page is marked read unless it was marked unread in this view; at the first or the last entry the entry stays
+
+| Entry view
+| star, mark unread
+| Entry view, entry changed
+| unchanged
+| the change is queued for the server
+
+| Entry view
+| immersive toggle, tap on the content, scroll
+| Entry view with the controls hidden or shown
+| unchanged
+| see <<immersive-mode,immersive mode>>
+
+| Entry view
+| state `Missing` on the page it was opened at
 | Entry list with message
 | EntryList
 |
 
 | Entry view
-| link or attachment tapped
+| state `Missing` on another page
+| Entry view, the page says the entry is gone
+| unchanged
+|
+
+| Entry view
+| link, attachment or open in browser
 | browser
 | unchanged
 | the app stays on the entry view
+
+| Entry view
+| share
+| share sheet
+| unchanged
+| the title and the link
 
 | Settings
 | back
@@ -605,7 +919,14 @@ account, because the stack is replaced in the same step.
 * *The entry list is below every entry view.* An entry view is only opened from the entry list or by a widget row
 while logged in, which removes everything above the entry list first. The entry list is the start destination of
 every logged-in session, and a completed login replaces the stack with it.
-* *A missing entry has a target.* The entry view returns to the entry list and tells the user.
+* *A missing entry has a target.* The entry view returns to the entry list and tells the user when the entry it was
+opened at is missing; a page whose entry is gone says so, and the user can swipe on or go back.
+* *The drawer always closes.* Choosing a source, Back, a tap on the scrim or a swipe closes it, and it never leaves the
+entry list.
+* *The pager always has a page.* The snapshot holds at least the opened entry, so there is no empty entry view, and
+swiping stops at the first and the last page.
+* *Immersive mode never outlives the entry view.* The system bars are shown again when the entry view leaves the
+composition, whichever way it is left, and the edge back gesture works while they are hidden.
 * *Every state of every state machine has a screen.* Login states are shown by the login screen, the entry view's
 `Loading` and `Missing` show progress until they are handled, `Working` shows progress until logout returns, and the
 widget has a layout for each of its states.
@@ -616,19 +937,35 @@ Edge cases found while checking, with their current behaviour:
 | Case | Behaviour | Defined?
 
 | Process killed while an entry is open, then restored
-| The entry was deleted when it was marked read, so the restored entry view is `Missing`: the app shows the entry list and "This entry is no longer available".
-| Defined, but the message is misleading.
+| Read entries stay on the device, and the pages and the entries kept unread come back from the `SavedStateHandle`, so the same entry is shown again on the same pages. Immersive mode starts from the stored preference.
+| Defined.
+
+| Entry of another page removed by a sync while the entry view is open
+| Its page says "This entry is no longer available"; the view stays.
+| Defined.
+
+| Source of the chosen list removed in Nextcloud
+| After the sync `resolveLists()` switches the list to all feeds with the same filter, and the title follows.
+| Defined.
+
+| Mark unread or star, then Back at once
+| The change runs in the container's scope, not the ViewModel's, so leaving does not cancel it.
+| Defined.
+
+| Tap on an image in immersive mode
+| The image takes the tap, so the controls are not shown; a tap beside it, on text or on the margins shows them. Comics that fill the screen leave only the margins.
+| Defined; to check on the phone.
 
 | Reading the stored account fails (I/O error in DataStore)
 | The exception is not caught; the app crashes instead of staying blank.
 | Defined (crash), not handled.
 
-| Logout while the account is `NeedsReconnect` and read-marks are queued
+| Logout while the account is `NeedsReconnect` and changes are queued
 | Delivering them fails with `401`, so the offline dialog appears and says the server cannot be reached, although it rejected the login.
 | Defined, wrong wording.
 
 | Reconnect with a different Nextcloud account
-| Read-marks queued for the old account are sent to the new one by item id; the next sync replaces the old account's feeds and entries.
+| Changes queued for the old account are sent to the new one by item id; the next sync replaces the old account's feeds and entries.
 | Defined, but can mark wrong items read on the new account.
 
 | Widget entry row tapped while logged out
@@ -645,28 +982,42 @@ login):
 ----
 SyncWorker -> AppContainer.sync()          waits until the account is loaded
   -> SyncEngine.sync()
-       1. deliver queued read-marks        failure: stop, keep everything
-       2. GET feeds                        failure: stop
-       3. GET unread items                 failure: stop
-       4. reconcile(...) -> SyncPlan       pure function in :domain
-       5. EntryStore.apply(plan)           one Room transaction
+       1. deliver queued state changes     StateChangePusher; failure: stop, download nothing
+       2. GET folders                      failure: stop, keep everything
+       3. GET feeds                        failure: stop, keep everything
+       4. GET unread items                 failure: stop, keep everything
+       5. GET the 200 newest items         RECENT_ITEM_COUNT; failure: stop, keep everything
+       6. GET starred items                failure: stop, keep everything
+       7. reconcile(server, local)         pure function in :domain -> SyncPlan
+       8. EntryStore.apply(plan)           one Room transaction
+       9. SettingsStore.update(resolveLists)   lists whose folder or feed is gone show all feeds
   -> Success, or Failure(error) in the work's output data
   401 at any step -> Account.authenticationFailed()
 ----
+
+[[sync-window]]*What a sync keeps* (`reconcile()`, feed-sync "Entry sync"): the local folders and feeds become the
+server's, feeds deleted with their items. The local items become the union of the unread items, the 200 newest items
+read or not (the server's order, newest id first) and all starred items, merged by id. A queued op overrides the
+server's value of its kind, so a change the server has not confirmed yet is not undone, while the item's title and
+body are still updated. Items with a queued op are never deleted, even outside the window; they leave with the first
+sync after delivery. The Read list is therefore "recently read": the read entries among the 200 newest, plus any
+starred read entries.
 
 *Opening an entry:*
 
 [source,text]
 ----
-EntryViewModel -> OpenEntry(itemId)
-  -> EntryStore.entry(itemId)              null: Missing
-  -> EntryContent.blocks(body, url, enclosure)
-  -> MarkRead(itemId)                      one transaction: delete the item, queue a READ op
-       -> SyncController.requestReadMarkPush()   unique work "push-reads", needs a network
+EntryPagerSession.open(store, list, itemId)   snapshot = EntryStore.entryIds(list), or [itemId]
+  per page: LoadEntry(itemId)                Flow: EntryStore.entry(itemId) + EntryContent.blocks(...); null: Missing
+  page settled: session.onSettled(page)      unless kept unread:
+    -> MarkRead(itemId)                      EntryStore.setRead: one transaction, unread = false, queue (READ, true)
+         -> onChanged                        prompt delivery of the queued changes, widget update
+  mark unread: session.onMarkUnread(itemId)  -> MarkUnread(itemId), kept unread for the session
+  star: SetStarred(itemId, starred)          -> EntryStore.setStarred, queue (STARRED, starred), onChanged
 ----
 
-*What the widget and the list show:* `AppContainer.entryListState` and `AppContainer.widgetState` combine the account
-state, the unread entries (a Room `Flow`) and the sync status. Both screens observe the same flows; the widget is
+*What the widget and the list show:* `entryListState()` and `widgetState()` in `:domain` combine the account state, the
+entries of the shown list (`EntryStore.entries(list)`, a Room `Flow`), its title and the sync status. Both screens observe the same flows; the widget is
 redrawn whenever its state changes.
 
 The protocol details are in xref:nextcloud.adoc[Nextcloud adapter], the Android side in

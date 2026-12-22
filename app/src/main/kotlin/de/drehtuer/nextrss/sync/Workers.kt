@@ -22,23 +22,38 @@ class SyncWorker(context: Context, params: WorkerParameters, private val sync: s
     }
 }
 
-/** Delivers the queued read-marks; retried while the server cannot be reached. */
-class PushReadsWorker(context: Context, params: WorkerParameters, private val deliver: suspend () -> ServiceResult<Unit>) :
-    CoroutineWorker(context, params) {
+/** Delivers the queued state changes (read, unread, star, unstar); retried while the server cannot be reached. */
+class PushChangesWorker(
+    context: Context,
+    params: WorkerParameters,
+    private val deliver: suspend () -> ServiceResult<Unit>,
+) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = when (val result = deliver()) {
         is ServiceResult.Success -> Result.success()
         is ServiceResult.Failure -> if (result.error == ServiceError.Connectivity) Result.retry() else Result.failure()
     }
 }
 
-/** Creates the workers with their dependencies from the [AppContainer]. */
+/**
+ * Creates the workers with their dependencies from the [AppContainer]. A request that the MVP build queued for its
+ * read-mark worker, which no longer exists, runs as a [PushChangesWorker] (design.md §3).
+ */
 class NextRssWorkerFactory(private val container: () -> AppContainer) : WorkerFactory() {
-    override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker? =
-        when (workerClassName) {
-            SyncWorker::class.java.name -> SyncWorker(appContext, workerParameters) { container().sync() }
-            PushReadsWorker::class.java.name -> PushReadsWorker(appContext, workerParameters) { container().deliverReadMarks() }
-            else -> null
-        }
+    override fun createWorker(
+        appContext: Context,
+        workerClassName: String,
+        workerParameters: WorkerParameters,
+    ): ListenableWorker? = when (workerClassName) {
+        SyncWorker::class.java.name -> SyncWorker(appContext, workerParameters) { container().sync() }
+        PushChangesWorker::class.java.name, LEGACY_PUSH_READS_WORKER ->
+            PushChangesWorker(appContext, workerParameters) { container().deliverChanges() }
+        else -> null
+    }
+
+    companion object {
+        /** The class name of the MVP's read-mark worker, which WorkManager may still hold queued requests for. */
+        const val LEGACY_PUSH_READS_WORKER = "de.drehtuer.nextrss.sync.PushReadsWorker"
+    }
 }
 
 /** A [ServiceError] in the output data of a failed sync. */

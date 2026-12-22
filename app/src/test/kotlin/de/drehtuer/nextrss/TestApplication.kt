@@ -11,15 +11,14 @@ import de.drehtuer.nextrss.data.NextRssDatabase
 import de.drehtuer.nextrss.domain.Fixtures
 import de.drehtuer.nextrss.domain.account.Credentials
 import de.drehtuer.nextrss.domain.account.FakeCredentialStore
-import de.drehtuer.nextrss.domain.entry.Feed
-import de.drehtuer.nextrss.domain.entry.Item
+import de.drehtuer.nextrss.domain.entry.Folder
 import de.drehtuer.nextrss.domain.login.FakeLoginFlowService
 import de.drehtuer.nextrss.domain.service.ServiceResult
+import de.drehtuer.nextrss.domain.settings.FakeSettingsStore
 import de.drehtuer.nextrss.domain.sync.FakeNewsService
 import de.drehtuer.nextrss.domain.sync.NewsService
 import de.drehtuer.nextrss.nextcloud.NextcloudHttp
 import de.drehtuer.nextrss.sync.NextRssWorkerFactory
-import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +33,7 @@ class TestApplication : NextRssApplication() {
     val news = GatedNewsService(server)
     val loginService = FakeLoginFlowService()
     val credentialStore = FakeCredentialStore()
+    val settings = FakeSettingsStore()
 
     /** The credentials the container gives the news service. */
     lateinit var newsCredentials: () -> Credentials?
@@ -46,38 +46,42 @@ class TestApplication : NextRssApplication() {
         WorkManagerTestInitHelper.initializeTestWorkManager(this, config)
         return AppContainer(
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-            database = Room.inMemoryDatabaseBuilder(this, NextRssDatabase::class.java).build(),
-            credentialStore = credentialStore,
-            loginFlowService = loginService,
-            newsService = { credentials ->
-                newsCredentials = credentials
-                news
-            },
+            storage = AppContainer.Storage(
+                database = Room.inMemoryDatabaseBuilder(this, NextRssDatabase::class.java).build(),
+                credentialStore = credentialStore,
+                settings = settings,
+            ),
+            network = AppContainer.Network(
+                loginFlowService = loginService,
+                newsService = { credentials ->
+                    newsCredentials = credentials
+                    news
+                },
+                imageHttpClient = { NextcloudHttp.client() },
+            ),
             workManager = { WorkManager.getInstance(this) },
-            imageHttpClient = { NextcloudHttp.client() },
             clock = { NOW },
         )
     }
 
     companion object {
-        val NOW: Instant = Instant.ofEpochSecond(1_764_100_000)
+        val NOW: java.time.Instant = java.time.Instant.ofEpochSecond(1_764_100_000)
         val CREDENTIALS = Credentials(Fixtures.SERVER_URL, Fixtures.LOGIN_NAME, Fixtures.APP_PASSWORD)
+
+        /** The requests of one sync that had nothing to deliver, in their order (feed-sync). */
+        val SYNC_REQUESTS = listOf("folders", "feeds", "items/unread", "items/recent", "items/starred")
 
         val current: TestApplication get() = ApplicationProvider.getApplicationContext<Context>() as TestApplication
     }
 }
 
-/** The fake server, whose requests can be held at [gate] to observe a sync while it runs. */
-class GatedNewsService(private val server: FakeNewsService) : NewsService {
+/** The fake server, whose sync can be held at [gate], before its first download, to observe it while it runs. */
+class GatedNewsService(private val server: FakeNewsService) : NewsService by server {
     @Volatile
     var gate: CompletableDeferred<Unit>? = null
 
-    override suspend fun feeds(): ServiceResult<List<Feed>> {
+    override suspend fun folders(): ServiceResult<List<Folder>> {
         gate?.await()
-        return server.feeds()
+        return server.folders()
     }
-
-    override suspend fun unreadItems(): ServiceResult<List<Item>> = server.unreadItems()
-
-    override suspend fun markRead(itemIds: Collection<Long>): ServiceResult<Unit> = server.markRead(itemIds)
 }

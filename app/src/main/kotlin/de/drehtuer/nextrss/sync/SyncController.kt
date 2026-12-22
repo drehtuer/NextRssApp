@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
- * Starts syncs and read-mark deliveries as unique work and reports the sync status from WorkManager, so the app and the
- * widget see the same sync wherever it was started (design.md §7, feed-sync "Single sync at a time").
+ * Starts syncs and state change deliveries as unique work and reports the sync status from WorkManager, so the app and
+ * the widget see the same sync wherever it was started (design.md §7, feed-sync "Single sync at a time").
  */
 class SyncController(private val workManager: WorkManager) {
     /** The status of the latest sync; what the entry list and the widget show. */
@@ -30,25 +30,31 @@ class SyncController(private val workManager: WorkManager) {
         workManager.enqueueUniqueWork(SYNC, ExistingWorkPolicy.KEEP, request)
     }
 
-    /** Delivers the queued read-marks as soon as there is a network (feed-sync "Read-mark delivery on open"). */
-    fun requestReadMarkPush() {
-        val request = OneTimeWorkRequestBuilder<PushReadsWorker>()
+    /**
+     * Delivers the queued state changes as soon as there is a network (feed-sync "Prompt state change delivery").
+     */
+    fun requestPush() {
+        val request = OneTimeWorkRequestBuilder<PushChangesWorker>()
             .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
-        workManager.enqueueUniqueWork(PUSH_READS, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        workManager.enqueueUniqueWork(PUSH_CHANGES, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
     /** Cancels all work and forgets finished work, e.g. the failure of the last sync, on logout. */
     fun clear() {
         workManager.cancelUniqueWork(SYNC)
-        workManager.cancelUniqueWork(PUSH_READS)
+        workManager.cancelUniqueWork(PUSH_CHANGES)
+        workManager.cancelUniqueWork(LEGACY_PUSH_READS)
         workManager.pruneWork()
     }
 
     companion object {
         const val SYNC = "sync"
-        const val PUSH_READS = "push-reads"
+        const val PUSH_CHANGES = "push-changes"
+
+        /** The MVP's unique work for read-marks; a request still queued under it after the update runs once more. */
+        const val LEGACY_PUSH_READS = "push-reads"
     }
 }
 
