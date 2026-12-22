@@ -33,9 +33,9 @@ Reading, marking unread, starring or unstarring an entry on the device SHALL tak
 - **WHEN** a sync fails to deliver queued changes because the server is unreachable
 - **THEN** the changes stay queued and the entries keep their local state
 
-#### Scenario: App restarted with queued changes
-- **WHEN** the app is restarted while changes are queued
-- **THEN** the queued changes are still delivered on the next sync
+#### Scenario: App restarted with queued marks
+- **WHEN** the app is restarted while read, unread, star or unstar marks are queued
+- **THEN** the queued marks are still delivered on the next sync
 
 #### Scenario: Read, then marked unread before delivery
 - **WHEN** the user opens an entry and marks it unread before the read-mark was delivered

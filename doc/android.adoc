@@ -342,7 +342,7 @@ The picker preview is `res/layout/widget_preview.xml`.
 
 == Look
 
-The visual design is the link:../openspec/changes/add-mvp-reader/handoff/README.md[design handoff] on the
+The visual design is the link:../openspec/changes/archive/2026-12-22-add-mvp-reader/handoff/README.md[design handoff] on the
 https://claude.ai/artifact/X3aFsDXLL1qTFopup2nsA4[Cloudsync] design system, which NextRss shares with NextAlarm and
 NextGallery. Where this section and the handoff disagree, the code was changed on purpose and this section is right.
 
