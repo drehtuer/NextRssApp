@@ -344,16 +344,16 @@ class NavigationTest {
         }
     }
 
-    /** Marks the shown entry unread once it is shown as read. */
-    private fun markUnreadInMenu() {
-        compose.onNodeWithContentDescription(string(R.string.entry_more_actions)).performClick()
-        val item = hasText(string(R.string.entry_mark_unread)) and androidx.compose.ui.test.hasClickAction()
+    /** Marks the shown entry unread with the top bar's button once it is shown as read. */
+    private fun markUnreadInBar() {
+        val button = hasContentDescription(string(R.string.entry_mark_unread))
         compose.waitUntil(timeoutMillis = 5_000) {
-            compose.onAllNodes(item and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(button and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNode(item).performClick()
-        // The menu closes; until then Back would only close it.
-        compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodes(item).fetchSemanticsNodes().isEmpty() }
+        compose.onNode(button).performClick()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(button and androidx.compose.ui.test.isNotEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test
@@ -382,7 +382,7 @@ class NavigationTest {
         waitFor("Episode 42")
         openEntry("Episode 42")
 
-        markUnreadInMenu()
+        markUnreadInBar()
         Espresso.pressBack()
 
         waitFor("Episode 41")
@@ -402,7 +402,7 @@ class NavigationTest {
         waitFor("Read before")
         openEntry("Read before")
 
-        markUnreadInMenu()
+        markUnreadInBar()
         Espresso.pressBack()
 
         waitFor(string(R.string.entries_empty_read))

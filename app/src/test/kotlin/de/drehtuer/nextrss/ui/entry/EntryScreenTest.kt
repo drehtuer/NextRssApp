@@ -10,10 +10,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import coil3.asImage
 import coil3.memory.MemoryCache
@@ -38,6 +41,7 @@ import de.drehtuer.nextrss.domain.entry.PagerSnapshot
 import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.ui.theme.ReadingPadding
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -428,25 +432,34 @@ class EntryScreenTest {
     fun `without a link neither open in browser nor share is offered (Entry without a link)`() {
         show(withItem(url = null))
         action(R.string.entry_open_in_browser).assertDoesNotExist()
+        action(R.string.entry_mark_unread).assertExists()
         openMenu()
-        text(R.string.entry_mark_unread).assertExists()
         text(R.string.entry_share).assertDoesNotExist()
     }
 
     @Test
     fun `mark unread on a read entry is reported`() {
         show(withItem(unread = false))
-        openMenu()
-        text(R.string.entry_mark_unread).performClick()
+        action(R.string.entry_mark_unread).assertIsEnabled().performClick()
         assertEquals(listOf("unread 10"), calls.filter { it.startsWith("unread") })
-        text(R.string.entry_mark_unread).assertDoesNotExist()
     }
 
     @Test
     fun `mark unread is disabled while the entry is unread`() {
         show(withItem(unread = true))
+        action(R.string.entry_mark_unread).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `mark unread sits in the top bar right after the star, not in the overflow menu`() {
+        show(withItem(unread = false))
+        val star = action(R.string.entry_star).getBoundsInRoot()
+        val markUnread = action(R.string.entry_mark_unread).getBoundsInRoot()
+        assertEquals(star.top, markUnread.top)
+        // The next action in the bar: no other button fits in between.
+        assertTrue(markUnread.left >= star.right && markUnread.left - star.right < 16.dp)
         openMenu()
-        compose.onNode(hasText(context.getString(R.string.entry_mark_unread)) and hasClickAction()).assertIsNotEnabled()
+        compose.onNode(hasText(context.getString(R.string.entry_mark_unread)) and hasClickAction()).assertDoesNotExist()
     }
 
     @Test

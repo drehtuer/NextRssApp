@@ -54,8 +54,9 @@ internal fun TopBar(
 }
 
 /**
- * Star and open in browser in the bar; mark unread, share and the immersive reading mode in the overflow menu. Open in
- * browser and share are left out when the entry has no link (entry-view "Open in browser", "Share").
+ * Star, mark unread (enabled while the entry is read) and open in browser in the bar; share and the immersive reading
+ * mode in the overflow menu. Open in browser and share are left out when the entry has no link (entry-view "Open in
+ * browser", "Share").
  */
 @Composable
 private fun EntryActions(item: Item, immersive: ImmersiveState, actions: EntryViewActions) {
@@ -64,6 +65,12 @@ private fun EntryActions(item: Item, immersive: ImmersiveState, actions: EntryVi
         Icon(
             painterResource(if (item.starred) R.drawable.ic_star_filled else R.drawable.ic_star_outline),
             contentDescription = stringResource(R.string.entry_star),
+        )
+    }
+    IconButton(onClick = { actions.onMarkUnread(item.id) }, enabled = !item.unread) {
+        Icon(
+            painterResource(R.drawable.ic_mark_unread),
+            contentDescription = stringResource(R.string.entry_mark_unread),
         )
     }
     item.url?.let { url ->
@@ -83,10 +90,6 @@ private fun EntryActions(item: Item, immersive: ImmersiveState, actions: EntryVi
             )
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            MenuItem(R.string.entry_mark_unread, R.drawable.ic_mark_unread, enabled = !item.unread) {
-                menu = false
-                actions.onMarkUnread(item.id)
-            }
             item.url?.let { url ->
                 MenuItem(R.string.entry_share, R.drawable.ic_share) {
                     menu = false

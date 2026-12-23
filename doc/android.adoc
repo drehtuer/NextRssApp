@@ -447,9 +447,10 @@ and the view stays.
 * Back, from the top bar or the system, leads to the entry list, whichever entry is shown (entry-view "Back after
 swiping").
 * The top bar's actions apply to the entry of the current page (`EntryTopBar.kt`). The star is an
-`IconToggleButton` (filled or outlined star, on or off for screen readers) that calls `SetStarred`. "Open in browser"
-starts `ACTION_VIEW` on the entry's link. The overflow menu holds "Mark unread", enabled while the entry is read, which
-calls `EntryPagerSession.onMarkUnread`, and "Share", which starts the `Intent.createChooser` of an `ACTION_SEND`
+`IconToggleButton` (filled or outlined star, on or off for screen readers) that calls `SetStarred`. "Mark unread",
+right after the star, is enabled while the entry is read and calls `EntryPagerSession.onMarkUnread`; once the entry is
+unread it is disabled again. "Open in browser" starts `ACTION_VIEW` on the entry's link. The overflow menu holds
+"Share", which starts the `Intent.createChooser` of an `ACTION_SEND`
 (`text/plain`, the title and the link on two lines in `EXTRA_TEXT`, the title in `EXTRA_SUBJECT` and `EXTRA_TITLE`;
 `EntryLinks`). Open in browser and share are left out when the entry has no link. Without an app for an intent
 nothing happens.

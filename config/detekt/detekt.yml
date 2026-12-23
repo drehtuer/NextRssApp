@@ -27,3 +27,7 @@ formatting:
     active: false
   MaximumLineLength:
     active: false
+  # The import order is ktlint's (lexicographic, java/javax/kotlin last, aliases at the end); detekt's
+  # older copy of the rule orders some imports differently.
+  ImportOrdering:
+    active: false

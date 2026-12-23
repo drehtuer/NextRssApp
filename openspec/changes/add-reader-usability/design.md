@@ -119,7 +119,7 @@ The project rules still apply. Every decision goes in `:domain`, and Android-fac
 - `keptUnread` is per session. It implements "not marked read again until the user leaves the entry view". It lives in the `SavedStateHandle` too.
 - **Pages render lazily.** Each page loads its `Entry` and parses its blocks when it is first composed. `OpenEntry` is split into `LoadEntry` (load and parse) and the mark-read decision in the session.
 - **Widget taps** pass the widget's `EntryList` in the intent, so the pager swipes through the widget's list. The entry list underneath on the back stack is the app's own remembered list, as in the MVP.
-- **Actions in the top bar:** star/unstar, mark unread, share and open in browser. Share and open in browser are left out when `item.url` is null. Mark unread and the less-used actions go into an overflow menu. Share uses `Intent.ACTION_SEND` (`text/plain`, title and link) with `Intent.createChooser`. Open in browser uses `ACTION_VIEW`, as content links already do.
+- **Actions in the top bar:** star/unstar, mark unread, share and open in browser. Share and open in browser are left out when `item.url` is null. Star, mark unread and open in browser are buttons in the bar, mark unread right after the star; share and the immersive mode go into an overflow menu. Share uses `Intent.ACTION_SEND` (`text/plain`, title and link) with `Intent.createChooser`. Open in browser uses `ACTION_VIEW`, as content links already do.
 
 ### 8. Immersive reading mode: a small state machine
 
