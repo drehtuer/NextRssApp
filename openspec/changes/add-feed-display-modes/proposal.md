@@ -16,7 +16,7 @@ Some webcomic feeds do not carry the comic. Penny Arcade's items say only `New C
 ### Out of scope
 
 - **Full article from the page** ("reader view" for text feeds). The user noted that self-hosted full-text proxies already do this and that Nextcloud News can subscribe to their feeds, so it is not planned here. The mode list leaves room for an "Article from page" mode in a later change.
-- **Syncing the feed settings through Nextcloud** (a config file in the user's Nextcloud files, as the roadmap planned). This change stores them on the device, like the other reader settings. A later change can sync them without changing the modes.
+- **Syncing the feed settings through Nextcloud** (a config file in the user's Nextcloud files, as the roadmap planned). This change stores them on the device, like the other reader settings. Syncing them is planned for a later phase and can be added without changing the modes.
 - **The alt-text option** of the phase 4 plan: `add-reading-mode`'s image viewer shows the title or alt text as its caption, which covers it.
 - Built-in selectors that the app applies without the user choosing them, and running scripts of the page: pages whose comic is only drawn by JavaScript cannot be supported.
 - Caching pages or images for offline reading: roadmap phase 3.

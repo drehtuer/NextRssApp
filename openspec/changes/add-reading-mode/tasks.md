@@ -29,8 +29,9 @@ Every task is test-first: write the tests from the spec scenarios, watch them fa
 - [ ] 5.1 Tests, then make images tappable once loaded (design §5) and request them at their original size, capped at 4096 px (design §2). Verify the Compose UI tests that a tap on a loaded image reports its index, that a tap on a loading or failed image does nothing, that neither sends `TAP_CONTENT`, and a test of the request size.
 - [ ] 5.2 Tests, then implement the reading mode's layout: the compact header and full-width images while `ReadingState.reading` (design §6), and "Reading mode" in the overflow menu. Verify the Compose UI tests for the scenarios "Turn immersive mode on", "Turn immersive mode off", "Comic in reading mode" and "Tap on an image in reading mode".
 - [ ] 5.3 Tests, then derive `ReaderTypography` and the side margin from `TextAppearance`, and collect `settings.text` in the entry view. Verify Compose UI tests that a larger size, relaxed spacing and each width change the measured text and margin, that the header scales, and that the first visible item stays after a change.
-- [ ] 5.4 Tests, then implement the "Text appearance" sheet: size stepper, spacing and width choices, "Reset", each change stored at once. Verify the Compose UI tests for every reader-appearance scenario, including the disabled stepper at 85 % and 175 %.
-- [ ] 5.5 Update the entry view section of `doc/android.adoc` (tappable images, reading mode layout, the text appearance sheet) and the screens and transitions of `doc/architecture.adoc`. Verify that both render without warnings.
+- [ ] 5.4 Tests, then implement the "Text appearance" sheet: size stepper, spacing and width choices, "Reset", each change stored at once. Verify the Compose UI tests for every reader-appearance scenario, including the disabled stepper at 75 % and 175 %.
+- [ ] 5.5 Tests, then implement the pinch on an image in the entry view (design §5): zoom in place while two fingers are down, the viewer opened at that transform on release above scale 1, back to its place otherwise, and no pager swipe or scroll during the pinch. Verify Compose UI tests with injected two-finger input for "Pinch on a comic in the entry view" and "Pinch that ends small", in reading mode and outside it, and that one-finger scrolling and swiping still work over an image.
+- [ ] 5.6 Update the entry view section of `doc/android.adoc` (tappable and pinchable images, reading mode layout, the text appearance sheet) and the screens and transitions of `doc/architecture.adoc`. Verify that both render without warnings.
 
 ## 6. Image viewer (`:app`)
 
@@ -51,6 +52,8 @@ Every task is test-first: write the tests from the spec scenarios, watch them fa
 - [ ] 8.2 On the Pixel 10a, update over the phase 2 build with immersive mode on. Verify that entries open in reading mode and that the text appearance starts at the defaults.
 - [ ] 8.3 On the Pixel 10a against the user's instance: open an xkcd comic, zoom into a panel until it is readable, pan, double-tap, read the title text and use "Open link"; open a tall comic and an entry with several images and swipe through them. Verify that zoomed comics are sharp, that Back returns to the same place, and that the edge back gesture closes the viewer.
 - [ ] 8.4 On the Pixel 10a, read a long text entry at 130 % with relaxed spacing and wide text, swipe to the next entry and restart the app. Verify that the setting stays and that the text never reaches into the edge gesture areas.
+- [ ] 8.5 On the Pixel 10a with the user, read text entries at every size step from 75 % to 175 %, each with every width. Verify which steps are useful, record the result in `doc/android.adoc`, and remove the steps that are not, with their tests and the spec's list, before archiving.
+- [ ] 8.6 On the Pixel 10a, pinch an xkcd comic and a full-width comic in reading mode directly in the entry. Verify that it zooms under the fingers, opens the viewer without a jump, and that a pinch back to small leaves the entry as it was.
 
 ## Workflow follow-up
 

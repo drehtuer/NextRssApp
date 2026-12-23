@@ -78,6 +78,8 @@ The images come from `OpenedEntry.images`: every `ContentBlock.Image` of the blo
 
 `Image` replaces its tap-consuming `pointerInput` with a `clickable` that reports `onImage(index)` once the image has loaded; while loading or failed, it still consumes the tap and does nothing (image-viewer "Tap on an image that failed"). Because the tap is consumed, the reading mode's `TAP_CONTENT` is still not sent for it. A linked image no longer needs special handling in the entry view: the viewer shows "Open link" from `ContentBlock.Image.link`.
 
+A pinch on an image in the entry view stays with that image: its `pointerInput` waits for a second finger, then consumes the transform, so neither the pager nor the `LazyColumn` sees it, and draws the image scaled around the fingers with `graphicsLayer`, above the neighbouring blocks (`zIndex`). The scale and offset come from the same `ImageZoom.pinch`, measured against the image's bounds in the entry. On release, a scale above 1 opens the viewer with the transform converted to the viewer's fitted geometry, so the image does not jump; a scale of 1 or less animates back. A single finger is left to the scroll and the pager, as today. Handing a running gesture to the overlay was rejected: Compose does not move a pointer stream between composables, and the hand-off would drop or duplicate events.
+
 ### 6. Reading mode is the renamed immersive mode
 
 `ImmersiveMode`, `ImmersiveState` and `ImmersiveEvent` become `ReadingMode`, `ReadingState` and `ReadingEvent`, with the same states, events and transition table. The new behavior is layout only and follows from `ReadingState.reading`:
@@ -93,7 +95,7 @@ The images come from `OpenedEntry.images`: every `ContentBlock.Image` of the blo
 
 ```text
   TextAppearance(size: TextSize, spacing: LineSpacing, width: TextWidth)
-  TextSize     P85 P100 P115 P130 P150 P175   percent; larger(), smaller() stop at the ends
+  TextSize     P75 P85 P100 P115 P130 P150 P175   percent; larger(), smaller() stop at the ends
   LineSpacing  COMPACT 1.40  NORMAL 1.65  RELAXED 1.90   line height / font size
   TextWidth    WIDE 16 dp  NORMAL 24 dp  NARROW 40 dp    side margin
 ```
@@ -120,5 +122,6 @@ No database change. The settings file gains a `text` object; a missing one means
 
 ## Open Questions
 
-- The maximum zoom of eight times the fitted size may be too little for a very wide panorama or too much for a small image; the number is a constant in `ImageZoom` and can be tuned after use on the phone.
+- The maximum zoom is eight times the fitted size, which the user accepted as the start value. It is a constant in `ImageZoom`, tuned after use on the phone (task 8.3).
+- The useful text size range. The steps 75 % to 175 % are a start; task 8.4 tries them on the phone, and steps that turn out not to be useful are removed before the change is archived.
 - Whether "Text appearance" should also be reachable from the Settings screen. It can be added later without changing this design.

@@ -21,6 +21,17 @@ Tapping a loaded image in the entry view SHALL open it in the image viewer, full
 - **WHEN** the user marks a read entry unread, then opens one of its images and closes the viewer
 - **THEN** the entry is still unread, and its star is unchanged
 
+### Requirement: Pinch in the entry view
+A pinch with two fingers on a loaded image in the entry view SHALL zoom that image around the fingers while they stay down, without swiping the pager or scrolling the entry. When the fingers are lifted with the image larger than its size in the entry, the image viewer SHALL open at that zoom and position; otherwise the image SHALL return to its place in the entry.
+
+#### Scenario: Pinch on a comic in the entry view
+- **WHEN** the user spreads two fingers over a loaded image in the entry view and lifts them
+- **THEN** the image grows under the fingers while they move, and the image viewer opens at the zoom and position they left it at
+
+#### Scenario: Pinch that ends small
+- **WHEN** the user pinches an image in the entry view and lifts the fingers with the image no larger than before
+- **THEN** the image returns to its place in the entry and the viewer does not open
+
 ### Requirement: Fitted image
 The image viewer SHALL first show the image whole, scaled up or down to the largest size that fits the screen while keeping its aspect ratio, and centered.
 

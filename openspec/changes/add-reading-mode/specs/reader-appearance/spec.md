@@ -14,14 +14,14 @@ The entry view SHALL offer "Text appearance" in its overflow menu. It SHALL open
 - **THEN** a sheet with text size, line spacing, text width and "Reset" opens and the entry stays visible above it
 
 ### Requirement: Text size
-The text size SHALL have six steps, 85 %, 100 %, 115 %, 130 %, 150 % and 175 %, with 100 % as the default. It SHALL scale the content's text, headings, lists, quotes and the entry header in proportion, on top of the system's font size setting.
+The text size SHALL have seven steps, 75 %, 85 %, 100 %, 115 %, 130 %, 150 % and 175 %, with 100 % as the default. It SHALL scale the content's text, headings, lists, quotes and the entry header in proportion, on top of the system's font size setting.
 
 #### Scenario: Larger text
 - **WHEN** the user raises the text size from 100 % to 130 %
 - **THEN** the entry's text and headings are shown 30 % larger and the text reflows to the screen width
 
 #### Scenario: Limits
-- **WHEN** the text size is 175 % or 85 %
+- **WHEN** the text size is 175 % or 75 %
 - **THEN** the control offers no larger or no smaller step
 
 ### Requirement: Line spacing
