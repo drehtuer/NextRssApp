@@ -65,9 +65,13 @@ class EntryImmersiveTest {
     private val link =
         RichText("read more", listOf(RichText.Span(5, 9, RichText.Style.Link("https://example.org/more"))))
 
+    private val wholeLink =
+        RichText("whole link", listOf(RichText.Span(0, 10, RichText.Style.Link("https://example.org/whole"))))
+
     private val blocks = listOf(
         ContentBlock.Paragraph(RichText("Plain text")),
         ContentBlock.Paragraph(link),
+        ContentBlock.Paragraph(wholeLink),
         ContentBlock.Image("https://example.org/comic.png", "The comic", null),
     ) + (1..40).map { ContentBlock.Paragraph(RichText("Paragraph $it")) }
 
@@ -204,6 +208,23 @@ class EntryImmersiveTest {
         compose.onNodeWithText("read more").performFirstLinkClick()
         compose.waitForIdle()
         assertEquals(listOf("https://example.org/more"), opened)
+        assertEquals(emptyList<ImmersiveEvent>(), events)
+    }
+
+    @Test
+    fun `a touch on a link opens it (entry-view links)`() {
+        show(ImmersiveState.OFF)
+        compose.onNodeWithText("whole link").performTouchInput { click() }
+        compose.waitForIdle()
+        assertEquals(listOf("https://example.org/whole"), opened)
+    }
+
+    @Test
+    fun `a touch on a link opens it in immersive mode without showing the controls`() {
+        show(ImmersiveState.HIDDEN)
+        compose.onNodeWithText("whole link").performTouchInput { click() }
+        compose.waitForIdle()
+        assertEquals(listOf("https://example.org/whole"), opened)
         assertEquals(emptyList<ImmersiveEvent>(), events)
     }
 
