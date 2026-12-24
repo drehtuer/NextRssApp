@@ -38,7 +38,7 @@ devcontainer exec --workspace-folder . ./gradlew ktlintCheck detekt lint
 
 * *ktlint* checks the formatting, with the style in `.editorconfig`; `./gradlew ktlintFormat` fixes what it can.
 * *detekt* checks the Kotlin code for complexity, likely bugs and naming: the default rules plus the overrides in
-`config/detekt/detekt.yml`. Its copies of the formatting rules are off, so that ktlint alone decides on formatting.
+`config/detekt/detekt.yml`. Its `detekt-formatting` plugin is not used, so that ktlint alone decides on formatting.
 * *Android lint* checks `:app` and `:data` against the platform. Warnings fail the build like errors, and `:app` also
 lints the modules it depends on. The checks that only report a newer version of a dependency, of the Android Gradle
 plugin or of Gradle are off: they would fail a build that changed nothing, and updates are Renovate's job.
