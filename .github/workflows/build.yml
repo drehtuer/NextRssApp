@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      image: ghcr.io/drehtuer/android:latest@sha256:47f727398eb733077792dcca2fc167a0753be795742bf4c28f2d3d75cd777a55
+      image: ghcr.io/drehtuer/android:latest@sha256:0a27ac5c549ea9a0b416e7032dbde6e454e042732632dc9026d5fce3a490b68f
     env:
       HAS_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
     steps:
