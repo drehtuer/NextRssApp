@@ -54,6 +54,8 @@ the emulator and checks on the phone do not count toward coverage, so they are f
 * CI runs `./gradlew ktlintCheck detekt lint coverageReports :app:assembleDebug :app:assembleDebugAndroidTest` in the
 same image's toolchain; run that before pushing. It then sends the code analysis with the coverage to SonarCloud
 (`./gradlew sonar`, configured in `build.gradle.kts`).
+* Gradle checks every dependency against `gradle/verification-metadata.xml`. How to update it is in
+xref:../README.adoc#dependencies[README.adoc].
 * Instrumented tests run on the API 37 emulator in the devcontainer (`/dev/kvm` is passed through).
 
 == Security
