@@ -7,10 +7,32 @@ plugins {
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.ktlint) apply false
     alias(libs.plugins.detekt) apply false
+    alias(libs.plugins.sonarqube)
+}
+
+sonar {
+    properties {
+        property("sonar.projectKey", "drehtuer_NextRssApp")
+        property("sonar.organization", "drehtuer")
+        property("sonar.host.url", "https://sonarcloud.io")
+        property("sonar.androidVariant", "debug")
+        // Generated code, such as Room's, is not ours to fix and would distort the coverage.
+        property("sonar.exclusions", "**/build/**")
+        // The reports are written by the task `coverageReports`, which has to run before `sonar`.
+        property(
+            "sonar.coverage.jacoco.xmlReportPaths",
+            listOf(
+                "domain/build/reports/jacoco/test/jacocoTestReport.xml",
+                "nextcloud/build/reports/jacoco/test/jacocoTestReport.xml",
+                "data/build/reports/coverage/test/debug/report.xml",
+                "app/build/reports/coverage/test/debug/report.xml",
+            ).joinToString(",") { rootDir.resolve(it).path },
+        )
+    }
 }
 
 // Runs the unit tests of every module and writes their line and branch coverage as JaCoCo XML, the input of the
-// SonarCloud analysis (sonar.coverage.jacoco.xmlReportPaths). See design.md §14.
+// SonarCloud analysis (`sonar` above). See design.md §14.
 //   domain/build/reports/jacoco/test/jacocoTestReport.xml
 //   nextcloud/build/reports/jacoco/test/jacocoTestReport.xml
 //   data/build/reports/coverage/test/debug/report.xml

@@ -52,7 +52,8 @@ the emulator and checks on the phone do not count toward coverage, so they are f
 * Build and test only in the devcontainer, never with a toolchain on the host:
 `devcontainer exec --workspace-folder . ./gradlew <tasks>`.
 * CI runs `./gradlew ktlintCheck detekt lint coverageReports :app:assembleDebug :app:assembleDebugAndroidTest` in the
-same image's toolchain; run that before pushing.
+same image's toolchain; run that before pushing. It then sends the code analysis with the coverage to SonarCloud
+(`./gradlew sonar`, configured in `build.gradle.kts`).
 * Instrumented tests run on the API 37 emulator in the devcontainer (`/dev/kvm` is passed through).
 
 == Security
