@@ -1,7 +1,7 @@
-# Runs the static analysis, builds the app and runs the unit tests with coverage, in the same image as the
-# devcontainer's toolchain (ghcr.io/drehtuer/android from github.com/drehtuer/BuildContainers; the devcontainer uses
-# android-emulator, the same layers plus the emulator). A failure here is reproduced locally with the same Gradle
-# command:
+# Runs the static analysis, builds the app, runs the unit tests with coverage and sends the code analysis with that
+# coverage to SonarCloud. It uses the same image as the devcontainer's toolchain (ghcr.io/drehtuer/android from
+# github.com/drehtuer/BuildContainers; the devcontainer uses android-emulator, the same layers plus the emulator). A
+# failure of the build is reproduced locally with the same Gradle command:
 #   devcontainer exec --workspace-folder . ./gradlew ktlintCheck detekt lint coverageReports \
 #     :app:assembleDebug :app:assembleDebugAndroidTest
 name: Build
@@ -24,10 +24,12 @@ jobs:
     timeout-minutes: 30
     container:
       image: ghcr.io/drehtuer/android:latest@sha256:47f727398eb733077792dcca2fc167a0753be795742bf4c28f2d3d75cd777a55
+    env:
+      HAS_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # SonarCloud (added later) needs the full history to assign new code and blame.
+          # SonarCloud needs the full history to assign new code and blame.
           fetch-depth: 0
           persist-credentials: false
 
@@ -42,6 +44,14 @@ jobs:
 
       - name: Build and test with coverage
         run: ./gradlew ktlintCheck detekt lint coverageReports :app:assembleDebug :app:assembleDebugAndroidTest
+
+      # Runs from forks and from Dependabot get no secrets, so they have no token. Their changes are analysed on main
+      # after the merge.
+      - name: Analyse with SonarCloud
+        if: env.HAS_SONAR_TOKEN == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: ./gradlew sonar --no-configuration-cache
 
       - name: Upload test and coverage reports
         if: always()

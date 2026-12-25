@@ -25,6 +25,7 @@ espresso = "3.7.0"
 jacoco = "0.8.16"
 ktlintGradle = "15.0.1"
 detekt = "1.23.8"
+sonarqube = "7.6.0.18749"
 
 [libraries]
 # Shared
@@ -90,3 +91,4 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintGradle" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
+sonarqube = { id = "org.sonarqube", version.ref = "sonarqube" }
