@@ -48,6 +48,21 @@ module's build file (`ktlint-baseline.xml`, `detekt-baseline.xml`, `lint-baselin
 anything new fails the build. Fix what a baseline lists and then shrink it with `ktlintGenerateBaseline`,
 `detektBaseline` or `updateLintBaseline`, but never regenerate a baseline to make a new finding go away.
 
+[#dependencies]
+=== Dependencies
+
+Gradle checks every dependency against the checksums in `gradle/verification-metadata.xml`, and the build fails on one
+that is missing there. After adding or updating a dependency, add the new checksums and review them. The empty Gradle
+cache matters: artifacts that are already cached can be missed.
+
+[source,sh]
+----
+devcontainer exec --workspace-folder . sh -c 'GRADLE_USER_HOME=$(mktemp -d) ./gradlew \
+    --write-verification-metadata sha256 --no-configuration-cache \
+    ktlintCheck detekt lint coverageReports sonarResolver \
+    :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease'
+----
+
 == Documentation
 
 * xref:doc/architecture.adoc[Architecture]: modules, state machines, and the transitions between the screens.
