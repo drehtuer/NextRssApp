@@ -530,9 +530,9 @@ and collects `container.widgetState(appWidgetId)`. It provides its content only 
 until then the launcher keeps what the widget showed, so a refresh does not blank the list. The layout per
 xref:architecture.adoc#widget[widget state] is the composable `WidgetContent`.
 * Header: the list's source ("All feeds", a folder or a feed) above its state filter ("Unread" or "Starred"), whose tap
-opens the widget's list in the app (`EntryIntents.showList`); the app name, which opens just the app, before the
-account is read and while logged out. Then a sync-problem icon after a failed refresh, and either a progress
-indicator while a sync is `Running` or the refresh button. The button's `RefreshAction` requests the unique sync.
+opens the widget's list in the app (`EntryIntents.showList`); while logged out the app name, which opens just the app.
+Then a sync-problem icon after a failed refresh, and either a progress indicator while a sync is `Running` or the
+refresh button. The button's `RefreshAction` requests the unique sync.
 * Rows show title (or "(untitled)") and feed, and a star for a starred entry. A tap opens
 `EntryIntents.open(context, itemId, list)` with the widget's list.
 * An empty list says "Nothing unread" or "Nothing starred", after its filter; the refresh button stays.
