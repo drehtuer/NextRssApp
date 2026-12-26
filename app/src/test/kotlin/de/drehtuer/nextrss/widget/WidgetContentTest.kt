@@ -167,7 +167,7 @@ class WidgetContentTest {
     }
 
     @Test
-    fun `before the account is read only the header is shown`() = test(WidgetState.Loading) {
+    fun `the loading state has the header, but no login hint or empty state`() = test(WidgetState.Loading) {
         onNode(hasText(string(R.string.app_name))).assertExists()
         onNode(hasText(string(R.string.widget_logged_out))).assertDoesNotExist()
         onNode(hasText(string(R.string.entries_empty))).assertDoesNotExist()

@@ -18,7 +18,9 @@ import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.domain.settings.ReaderSettings
 import de.drehtuer.nextrss.domain.widget.WidgetState
 import de.drehtuer.nextrss.ui.EntryIntents
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -107,5 +109,15 @@ class WidgetInstancesTest {
             onNode(hasText("Comics")).assertExists()
             onNode(hasText(app.getString(R.string.entries_empty))).assertExists()
         }
+    }
+
+    @Test
+    fun `a redraw starts with the list, not with an empty widget (Refresh from widget)`() = runBlocking {
+        val gate = CompletableDeferred<Unit>().also { app.gatedSettings.gate = it }
+
+        assertEquals(
+            listOf(app.getString(R.string.widget_all_feeds), app.getString(R.string.widget_filter_unread)),
+            firstFrame(app, gate).take(2),
+        )
     }
 }

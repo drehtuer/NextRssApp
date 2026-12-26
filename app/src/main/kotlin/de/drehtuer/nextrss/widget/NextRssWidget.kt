@@ -62,6 +62,7 @@ import de.drehtuer.nextrss.ui.theme.DarkColors
 import de.drehtuer.nextrss.ui.theme.LightColors
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -71,8 +72,11 @@ import kotlinx.coroutines.launch
 class NextRssWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val states = context.container.widgetState(GlanceAppWidgetManager(context).getAppWidgetId(id))
+        // Every redraw may start anew here. Until the content is provided, the launcher keeps what the widget
+        // showed, so wait for the stored list instead of drawing an empty widget first.
+        val stored = states.first { it != WidgetState.Loading }
         provideContent {
-            val state by states.collectAsState(WidgetState.Loading)
+            val state by states.collectAsState(stored)
             GlanceTheme(colors = ColorProviders(light = LightColors, dark = DarkColors)) { WidgetContent(state) }
         }
     }

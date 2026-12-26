@@ -138,7 +138,7 @@ The project rules still apply. Every decision goes in `:domain`, and Android-fac
 ```
 
 - The machine is in `:domain` (`ImmersiveMode`) and is tested for all 12 (state, event) pairs. The preference is `settings.immersive`. The start state is `Hidden` if the preference is on, otherwise `Off`.
-- `:app` maps the states onto `WindowInsetsControllerCompat`: it hides or shows `systemBars()` with `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`, and animates the top bar's visibility. A tap is detected on the page background, after links and images have consumed their own taps. The content keeps its side padding (entry-view "Scrollable content").
+- `:app` maps the states onto `WindowInsetsControllerCompat`: it hides or shows `systemBars()` with `BEHAVIOR_DEFAULT`, and animates the top bar's visibility. A tap is detected on the page background, after links and images have consumed their own taps. The content keeps its side padding (entry-view "Scrollable content"). `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE` was used first, but with it the first edge swipe only showed the bars and turned the page, so going back took two swipes (found on the Pixel 10a in task 11.4).
 
 ### 9. Configurable widgets
 

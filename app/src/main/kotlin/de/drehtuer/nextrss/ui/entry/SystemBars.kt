@@ -13,8 +13,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 
 /**
  * Shows the system bars while [visible], hides them otherwise, and shows them again when it leaves the composition, so
- * the bars are back when the entry view is left (design.md §8). Hidden bars come back for a moment on a swipe from the
- * edge, which keeps the edge back gesture working.
+ * the bars are back when the entry view is left (design.md §8). The edge back gesture works while they are hidden.
  */
 @Composable
 internal fun SystemBarsEffect(visible: Boolean) {
@@ -30,7 +29,9 @@ internal fun SystemBarsEffect(visible: Boolean) {
 /** What immersive mode asks of the window's [WindowInsetsControllerCompat]. */
 internal object SystemBars {
     fun apply(controller: WindowInsetsControllerCompat, visible: Boolean) {
-        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        // Not BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE: with it, Android gives the first edge swipe to the pager and only
+        // shows the bars, so going back took two swipes.
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
         if (visible) {
             controller.show(WindowInsetsCompat.Type.systemBars())
         } else {

@@ -609,7 +609,7 @@ status; the app computes it per instance (xref:android.adoc#widget[Widget]). A w
 
 | `Loading`
 | `Loading`
-| header only
+| not drawn: the launcher keeps what the widget showed before
 
 | `LoggedOut`
 | `LoggedOut`

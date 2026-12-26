@@ -139,13 +139,14 @@ class EntryImmersiveTest {
     }
 
     @Test
-    fun `hidden system bars come back for a moment on an edge swipe`() {
+    fun `the edge back gesture works at once while the system bars are hidden`() {
         show(ImmersiveState.HIDDEN)
         val controller = androidx.core.view.WindowCompat.getInsetsController(
             (view.context as android.app.Activity).window,
             view,
         )
-        assertEquals(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE, controller.systemBarsBehavior)
+        // With BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE the first edge swipe only shows the bars and turns the page.
+        assertEquals(WindowInsetsControllerCompat.BEHAVIOR_DEFAULT, controller.systemBarsBehavior)
     }
 
     @Test
