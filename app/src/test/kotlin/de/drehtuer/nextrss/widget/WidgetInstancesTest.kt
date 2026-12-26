@@ -1,5 +1,13 @@
 package de.drehtuer.nextrss.widget
 
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.glance.ExperimentalGlanceApi
+import androidx.glance.appwidget.runComposition
 import androidx.glance.appwidget.testing.unit.GlanceAppWidgetUnitTest
 import androidx.glance.appwidget.testing.unit.assertHasStartActivityClickAction
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
@@ -18,7 +26,14 @@ import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.domain.settings.ReaderSettings
 import de.drehtuer.nextrss.domain.widget.WidgetState
 import de.drehtuer.nextrss.ui.EntryIntents
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -107,5 +122,32 @@ class WidgetInstancesTest {
             onNode(hasText("Comics")).assertExists()
             onNode(hasText(app.getString(R.string.entries_empty))).assertExists()
         }
+    }
+
+    /** The texts of this view and the views in it. */
+    private fun View.texts(): List<String> = when (this) {
+        is TextView -> listOf(text.toString())
+        is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).texts() }
+        else -> emptyList()
+    }
+
+    @OptIn(ExperimentalGlanceApi::class)
+    @Test
+    fun `a redraw starts with the list, not with an empty widget (Refresh from widget)`() = runBlocking {
+        val gate = CompletableDeferred<Unit>().also { app.gatedSettings.gate = it }
+        val frame = async(Dispatchers.Default) {
+            NextRssWidget().runComposition(app, sizes = listOf(DpSize(300.dp, 300.dp))).first()
+        }
+        // Long enough for a widget that does not wait for its list to draw itself without one.
+        delay(1_000)
+        gate.complete(Unit)
+        val first = withTimeout(10_000) { frame.await() }
+
+        val header = first.apply(app, FrameLayout(app)).texts().take(2)
+
+        assertEquals(
+            listOf(app.getString(R.string.widget_all_feeds), app.getString(R.string.widget_filter_unread)),
+            header,
+        )
     }
 }

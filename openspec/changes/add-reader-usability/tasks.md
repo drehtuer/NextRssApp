@@ -10,12 +10,14 @@ These tasks were still open when `add-mvp-reader` was archived (see its tasks.md
 - [ ] 0.2 (MVP 5.1) Replace the hand-written `api/feeds.json` and `api/items.json` with sample JSON captured from the user's instance. Verify that the deserialization tests pass with it.
 - [ ] 0.3 (MVP 9.4) The widget picker on the Pixel 10a shows no preview. Find the cause from the launcher's log and fix it. Verify on the Pixel 10a that the picker shows the preview, that the small and large sizes work, that refresh updates the list, that a tapped entry opens with Back leading to the list, and that an entry read there disappears from a widget showing unread entries.
   - [x] Cause: the phone's home screen is Nova Launcher, which shows only `previewImage`; `widget_info.xml` declared only `previewLayout`. Fixed by adding `previewImage` (light and `night` PNGs drawn from `widget_preview.xml` by `WidgetPreviewImageTest`, which also checks them against the layout).
-  - [ ] Still open: confirm on the Pixel 10a that Nova Launcher's picker shows the preview, in light and dark mode, and the other checks above.
+  - [x] Confirmed on the Pixel 10a with Nova Launcher: the picker shows the preview in dark mode, small (2x2), default (3x3) and tall sizes work, refresh updates the list, a tapped entry opens with Back leading to the list, and the read entry leaves the unread widget. The widget was blank for about half a second when a refresh started; fixed by drawing it only once its list is read, confirmed on the phone.
+  - [ ] Still open: the preview in light mode. Nova kept its own dark theme when the phone was switched to light.
 - [ ] 0.4 (MVP 11.1) Review line and branch coverage per module against the threshold the user sets in SonarCloud. Verify that no hand-written class in `:domain` or `:nextcloud` is below it, and that uncovered code in `:data` and `:app` is limited to thin adapters.
   - [x] Reviewed `:domain` and `:nextcloud`: every line is covered in both. Branch coverage is 93.5 % and 76.8 %, lowest in `LoginController` (52 %) and `Nextcloud.kt` (75 %). The missed branches are the ones the Kotlin compiler generates for suspend calls and for exhaustive `when`s, not untested cases.
   - [x] Reviewed `:data` and `:app` in SonarCloud's analysis of `main` (`1a40e52`): 37 uncovered lines. 15 are `KeystoreSecretCipher`, which the instrumented tests cover; the rest are wiring, such as the widget's `provideGlance`, and closing braces that Compose generates code for.
   - [ ] Still open: the user sets the threshold in SonarCloud, whose quality gate has no coverage condition yet. A threshold on line coverage fits; one on branch coverage would fail on generated code.
-- [ ] 0.5 (MVP 11.4) Offline round trip on the Pixel 10a: read entries in airplane mode, restart the app, go online, refresh. Verify that the reads arrive on the server and the entries do not reappear.
+- [x] 0.5 (MVP 11.4) Offline round trip on the Pixel 10a: read entries in airplane mode, restart the app, go online, refresh. Verify that the reads arrive on the server and the entries do not reappear.
+  - Done with only NextRss's network cut instead of airplane mode, which would have dropped the adb connection.
 - [ ] 0.6 (MVP 11.5) Revoke the app password in Nextcloud's settings and refresh. Verify that the reconnect prompt appears and that logging in again works.
 
 ## 1. Prerequisite
@@ -92,8 +94,11 @@ These tasks were still open when `add-mvp-reader` was archived (see its tasks.md
 - [x] 11.1 Run `./gradlew ktlintCheck detekt lint coverageReports :app:assembleDebug :app:assembleDebugAndroidTest` and `./gradlew connectedDebugAndroidTest` on the API 37 emulator. Verify that all pass, and that the new `:domain` and `:nextcloud` code is covered on its lines and branches.
 - [ ] 11.2 On the Pixel 10a, update over the MVP build with read-marks queued offline. Verify that the migration keeps them, and that they arrive on the server after the next sync.
 - [ ] 11.3 On the Pixel 10a against the user's instance: read, star, unstar and mark unread an entry, and confirm each in the Nextcloud web UI. Star an entry in the web UI, refresh, and confirm that it appears under Starred on the phone.
-- [ ] 11.4 On the Pixel 10a, swipe through a folder list in immersive mode. Verify that the edge back gesture still works, that the system bars come back after leaving, and that the swiped entries are read on the server.
+- [x] 11.4 On the Pixel 10a, swipe through a folder list in immersive mode. Verify that the edge back gesture still works, that the system bars come back after leaving, and that the swiped entries are read on the server.
+  - The edge back gesture took two swipes; fixed with `BEHAVIOR_DEFAULT` and confirmed from both edges.
 - [ ] 11.5 On the Pixel 10a, place two widgets (all unread, and one feed's starred), reconfigure one from the launcher, open the settings of the other and cancel, and remove that feed in Nextcloud and refresh. Verify that each widget shows its own list, that cancelling kept the list, and that the removed feed's widget falls back to all feeds with Starred kept.
+  - [x] Confirmed with Nova Launcher: two widgets show their own lists, the settings open from the launcher, a new choice is applied, cancelling keeps the list, and a removed widget forgets it.
+  - [ ] Still open: remove the feed in Nextcloud, and check that its widget falls back to all feeds with Starred kept.
 
 ## Workflow follow-up
 

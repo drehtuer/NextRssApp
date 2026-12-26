@@ -111,7 +111,7 @@ The sheet is a Material 3 `ModalBottomSheet` with a size stepper (− and + butt
 ## Risks / Trade-offs
 
 - [Decoding at original size uses more memory on image-heavy entries] → The 4096 px cap, and the cache is cleared when the entry view is left. A test checks the request size.
-- [Gesture conflicts: the viewer's drag against the system back gesture at the screen edges] → The viewer hides the system bars with transient-by-swipe, like reading mode; the back gesture still closes the viewer, which is what the user expects there.
+- [Gesture conflicts: the viewer's drag against the system back gesture at the screen edges] → The viewer hides the system bars with `BEHAVIOR_DEFAULT`, like reading mode (with transient-by-swipe the first edge swipe does not go back); the back gesture still closes the viewer, which is what the user expects there.
 - [Full-width images in reading mode reach into the back gesture areas] → Images have no edge-swipe action of their own, and a tap opens the viewer; an edge swipe still goes back.
 - [Renaming `ImmersiveMode` touches many files of phase 2] → A mechanical rename in one commit, before the behavior changes, with the existing tests renamed alongside.
 - [Very long entries reflow slowly when the text size changes] → Only the visible items of the `LazyColumn` are laid out again.
