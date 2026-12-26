@@ -159,6 +159,11 @@ request it removes exactly the ops it sent, equal in all four fields, so an op t
 stays queued. The first failure stops the delivery; ops confirmed before it are not sent again. Repeated deliveries
 are harmless, because the server's state changes are idempotent.
 
+A delivery and a sync never run at the same time: `SyncEngine` is the app's `StateChangeDelivery` and guards both with
+one lock. Otherwise a change made while a sync downloads could be delivered and leave the queue, and the sync would
+then overwrite it with the older state it had downloaded. So the change stays queued until the sync has stored its
+download, which keeps queued values, and is delivered right after it.
+
 == State machines
 
 The app's behaviour is driven by eight state machines. Each one has a defined state for every input; inputs a state does
@@ -991,7 +996,7 @@ SyncWorker -> AppContainer.sync()          waits until the account is loaded
        5. GET the 200 newest items         RECENT_ITEM_COUNT; failure: stop, keep everything
        6. GET starred items                failure: stop, keep everything
        7. reconcile(server, local)         pure function in :domain -> SyncPlan
-       8. EntryStore.apply(plan)           one Room transaction
+       8. EntryStore.apply(plan)           one Room transaction; 7 and 8 again if the queue changed meanwhile
        9. SettingsStore.update(resolveLists)   lists whose folder or feed is gone show all feeds
   -> Success, or Failure(error) in the work's output data
   401 at any step -> Account.authenticationFailed()

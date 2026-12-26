@@ -88,9 +88,17 @@ class AppContainer(
     val loginFlowService = network.loginFlowService
     val imageHttpClient = network.imageHttpClient
     val newsService: NewsService = network.newsService { account.state.value.credentials }
-    val stateChanges: StateChangeDelivery = StateChangePusher(localStore, newsService)
-    val syncEngine =
-        SyncEngine(stateChanges, newsService, localStore, localStore, settings, account::authenticationFailed)
+    val syncEngine = SyncEngine(
+        StateChangePusher(localStore, newsService),
+        newsService,
+        localStore,
+        localStore,
+        settings,
+        account::authenticationFailed,
+    )
+
+    /** Delivers through the engine, so never while a sync runs. */
+    val stateChanges: StateChangeDelivery = syncEngine
 
     // WorkManager is configured by the Application with a factory that reads this container, so it is created on use.
     val syncController: SyncController by lazy { SyncController(workManager()) }

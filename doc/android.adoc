@@ -71,13 +71,13 @@ WorkManager and a clock.
 | `LoginFlowService` (`:nextcloud`)
 | HTTP client
 
-| `stateChanges`
-| `StateChangePusher` (`:domain`), a `StateChangeDelivery`
-| local store (the queue), news service
-
 | `syncEngine`
 | `SyncEngine` (`:domain`)
-| state changes, news service, local store, settings; a `401` calls `account.authenticationFailed()`
+| a `StateChangePusher`, news service, local store, settings; a `401` calls `account.authenticationFailed()`
+
+| `stateChanges`
+| the `SyncEngine` as `StateChangeDelivery` (`:domain`), so that no delivery runs during a sync
+| `syncEngine`
 
 | `syncController`
 | `SyncController`
@@ -308,7 +308,7 @@ There is no scheduled or periodic work. Two kinds of one-off work exist, both un
 
 `PushChangesWorker` runs `AppContainer.deliverChanges()`, that is ``:domain``'s `StateChangePusher`. It sends the
 queued changes in up to four requests (read, unread, star, unstar) and removes exactly the ops the server confirmed, see
-xref:architecture.adoc#state-change-queue[state change queue].
+xref:architecture.adoc#state-change-queue[state change queue]. While a sync runs, the worker waits for it to finish.
 
 Worker results:
 

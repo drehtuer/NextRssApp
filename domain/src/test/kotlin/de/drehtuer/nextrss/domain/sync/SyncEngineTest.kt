@@ -2,6 +2,7 @@ package de.drehtuer.nextrss.domain.sync
 
 import de.drehtuer.nextrss.domain.entry.EntryList
 import de.drehtuer.nextrss.domain.entry.EntrySource
+import de.drehtuer.nextrss.domain.entry.EntryStore
 import de.drehtuer.nextrss.domain.entry.FakeLocalStore
 import de.drehtuer.nextrss.domain.entry.StateFilter
 import de.drehtuer.nextrss.domain.entry.SyncPlan
@@ -9,10 +10,13 @@ import de.drehtuer.nextrss.domain.entry.TestData.feed
 import de.drehtuer.nextrss.domain.entry.TestData.folder
 import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.domain.service.ServiceError
+import de.drehtuer.nextrss.domain.service.ServiceResult
 import de.drehtuer.nextrss.domain.settings.FakeSettingsStore
 import de.drehtuer.nextrss.domain.settings.ReaderSettings
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -175,4 +179,88 @@ class SyncEngineTest {
                 settings.settings.value,
             )
         }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["folders", "feeds", "items/unread", "items/recent", "items/starred"])
+    fun `changes made and delivered while a sync downloads are kept (Change made while a sync is under way)`(
+        request: String,
+    ) = runTest {
+        engine.sync()
+        server.requests.clear()
+        server.onRequest = {
+            if (it == request) {
+                store.setRead(10, read = true, at = 1)
+                store.setRead(20, read = false, at = 2)
+                store.setStarred(11, starred = true, at = 3)
+                store.setStarred(3, starred = false, at = 4)
+                launch { engine.deliver() }
+                // Lets the delivery run as far as it can before the download is answered.
+                repeat(DELIVERY_STEPS) { yield() }
+            }
+        }
+
+        assertEquals(SyncResult.Success, engine.sync())
+
+        assertEquals(listOf(20L, 11L), listedIds())
+        assertEquals(listOf(11L), listedIds(EntryList(StateFilter.STARRED)))
+        testScheduler.advanceUntilIdle()
+        assertEquals(downloads + listOf("read", "unread", "star", "unstar"), server.requests)
+        assertEquals(emptyList<Nothing>(), store.all())
+        assertEquals(listOf(20L, 11L), listedIds())
+    }
+
+    @Test
+    fun `a sync that starts during a delivery waits for it`() = runTest {
+        engine.sync()
+        store.setRead(10, read = true, at = 1)
+        server.requests.clear()
+        server.onRequest = {
+            if (it == "read") {
+                launch { engine.sync() }
+                repeat(DELIVERY_STEPS) { yield() }
+            }
+        }
+
+        assertEquals(ServiceResult.Success(Unit), engine.deliver())
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("read") + downloads, server.requests)
+        assertEquals(listOf(11L), listedIds())
+    }
+
+    @Test
+    fun `a change made just before the download is stored is kept`() = runTest {
+        engine.sync()
+        var changes = 0
+        val changedMeanwhile = object : EntryStore by store {
+            override suspend fun apply(plan: SyncPlan) {
+                if (changes++ == 0) this@SyncEngineTest.store.setRead(10, read = true, at = 1)
+                this@SyncEngineTest.store.apply(plan)
+            }
+        }
+
+        SyncEngine(StateChangePusher(store, server), server, changedMeanwhile, store, settings) {}.sync()
+
+        assertEquals(listOf(11L), listedIds())
+        assertEquals(1, store.all().size)
+    }
+
+    @Test
+    fun `after a failed sync, changes are still delivered`() = runTest {
+        engine.sync()
+        server.failures["feeds"] = ServiceError.Connectivity
+        engine.sync()
+        store.setRead(10, read = true, at = 1)
+        assertEquals(1, engine.pendingCount())
+
+        assertEquals(ServiceResult.Success(Unit), engine.deliver())
+
+        assertEquals(0, engine.pendingCount())
+        assertEquals(false, server.items.single { it.id == 10L }.unread)
+    }
+
+    private companion object {
+        /** More suspension points than a delivery has. */
+        const val DELIVERY_STEPS = 20
+    }
 }

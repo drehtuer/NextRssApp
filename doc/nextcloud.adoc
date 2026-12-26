@@ -244,8 +244,8 @@ and kind in the meantime stays and goes out with the next delivery. The first fa
 requests not yet sent stay queued. Each request sets a state rather than toggling it, so sending one again is harmless
 on the server: an op that was confirmed but not yet removed (process killed) is simply sent again.
 
-The app also runs this delivery on its own, without a download, after a change on the device while online; the work
-that does it is described in xref:android.adoc#background-work[Android adapter].
+The app also runs this delivery on its own, without a download, after a change on the device while online, but never
+during a sync: it waits until the sync is done. The work that does it is described in xref:android.adoc#background-work[Android adapter].
 
 === Folders
 
