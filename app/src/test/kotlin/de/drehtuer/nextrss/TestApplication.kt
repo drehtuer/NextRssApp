@@ -9,6 +9,7 @@ import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import de.drehtuer.nextrss.data.NextRssDatabase
 import de.drehtuer.nextrss.domain.Fixtures
+import de.drehtuer.nextrss.domain.account.CredentialStore
 import de.drehtuer.nextrss.domain.account.Credentials
 import de.drehtuer.nextrss.domain.account.FakeCredentialStore
 import de.drehtuer.nextrss.domain.entry.Folder
@@ -33,7 +34,7 @@ import kotlinx.coroutines.flow.flow
  * The application of every Robolectric test of :app (robolectric.properties): the real wiring, with an in-memory
  * database, the fakes of :domain instead of Keystore and network, and WorkManager's test setup.
  */
-class TestApplication : NextRssApplication() {
+open class TestApplication : NextRssApplication() {
     val server = FakeNewsService()
     val news = GatedNewsService(server)
     val loginService = FakeLoginFlowService()
@@ -43,6 +44,9 @@ class TestApplication : NextRssApplication() {
 
     /** The credentials the container gives the news service. */
     lateinit var newsCredentials: () -> Credentials?
+
+    /** The store the container reads the account from; [LoadingAccountApplication] holds it. */
+    protected open fun containerCredentialStore(): CredentialStore = credentialStore
 
     override fun createContainer(): AppContainer {
         val config = Configuration.Builder()
@@ -54,7 +58,7 @@ class TestApplication : NextRssApplication() {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             storage = AppContainer.Storage(
                 database = Room.inMemoryDatabaseBuilder(this, NextRssDatabase::class.java).build(),
-                credentialStore = credentialStore,
+                credentialStore = containerCredentialStore(),
                 settings = gatedSettings,
             ),
             network = AppContainer.Network(
@@ -78,6 +82,18 @@ class TestApplication : NextRssApplication() {
         val SYNC_REQUESTS = listOf("folders", "feeds", "items/unread", "items/recent", "items/starred")
 
         val current: TestApplication get() = ApplicationProvider.getApplicationContext<Context>() as TestApplication
+    }
+}
+
+/** The app right after its process started: the stored account is not read before [accountGate] is completed. */
+class LoadingAccountApplication : TestApplication() {
+    val accountGate = CompletableDeferred<Unit>()
+
+    override fun containerCredentialStore(): CredentialStore = object : CredentialStore by credentialStore {
+        override suspend fun load(): Credentials? {
+            accountGate.await()
+            return credentialStore.load()
+        }
     }
 }
 
