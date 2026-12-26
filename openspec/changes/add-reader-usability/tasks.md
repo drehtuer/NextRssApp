@@ -12,6 +12,9 @@ These tasks were still open when `add-mvp-reader` was archived (see its tasks.md
   - [x] Cause: the phone's home screen is Nova Launcher, which shows only `previewImage`; `widget_info.xml` declared only `previewLayout`. Fixed by adding `previewImage` (light and `night` PNGs drawn from `widget_preview.xml` by `WidgetPreviewImageTest`, which also checks them against the layout).
   - [ ] Still open: confirm on the Pixel 10a that Nova Launcher's picker shows the preview, in light and dark mode, and the other checks above.
 - [ ] 0.4 (MVP 11.1) Review line and branch coverage per module against the threshold the user sets in SonarCloud. Verify that no hand-written class in `:domain` or `:nextcloud` is below it, and that uncovered code in `:data` and `:app` is limited to thin adapters.
+  - [x] Reviewed `:domain` and `:nextcloud`: every line is covered in both. Branch coverage is 93.5 % and 76.8 %, lowest in `LoginController` (52 %) and `Nextcloud.kt` (75 %). The missed branches are the ones the Kotlin compiler generates for suspend calls and for exhaustive `when`s, not untested cases.
+  - [x] Reviewed `:data` and `:app` in SonarCloud's analysis of `main` (`1a40e52`): 37 uncovered lines. 15 are `KeystoreSecretCipher`, which the instrumented tests cover; the rest are wiring, such as the widget's `provideGlance`, and closing braces that Compose generates code for.
+  - [ ] Still open: the user sets the threshold in SonarCloud, whose quality gate has no coverage condition yet. A threshold on line coverage fits; one on branch coverage would fail on generated code.
 - [ ] 0.5 (MVP 11.4) Offline round trip on the Pixel 10a: read entries in airplane mode, restart the app, go online, refresh. Verify that the reads arrive on the server and the entries do not reappear.
 - [ ] 0.6 (MVP 11.5) Revoke the app password in Nextcloud's settings and refresh. Verify that the reconnect prompt appears and that logging in again works.
 
@@ -80,6 +83,8 @@ These tasks were still open when `add-mvp-reader` was archived (see its tasks.md
 ## 10. Visual design (Claude Design)
 
 - [ ] 10.1 Hand the phase 2 brief to Claude Design: the inventory rows for phase 2 plus the drawer with counts, the filter control, immersive mode and the widget configuration screen. Verify that the brief covers every new surface and state in the specs.
+  - [x] The brief is [design-brief.md](design-brief.md), with a table of where each spec is covered.
+  - [ ] Still open: hand it to Claude Design.
 - [ ] 10.2 Apply the phase 2 handoff to the new screens and states. Verify that the existing Compose UI and Glance tests still pass, and that screenshots of every new state match the handoff.
 
 ## 11. Integration verification
