@@ -1,0 +1,59 @@
+= Parser fixtures
+ifndef::env-github[]
+include::.attributes-page.adoc[]
+endif::[]
+
+Real items from the user's Nextcloud News instance, exported from the app's database on the phone in December 2026.
+`FeedFixturesTest` checks the blocks `EntryContent` makes of them and that every fixture parses without an exception.
+The bodies are the HTML Nextcloud News serves, which it has already sanitized: no scripts, no lazy-loading attributes,
+and `target="_blank" rel="noreferrer"` on every link.
+
+== Format
+
+Each item is two files with the same name, `<feed>-<item>`, in
+link:../domain/src/test/resources/fixtures/[domain/src/test/resources/fixtures/]:
+
+`<name>.html`:: The item's `body`, byte for byte, except that trailing spaces and tabs at line ends are removed and
+the file ends with one newline, as the repository's whitespace hooks require. Neither change is visible in HTML.
+`<name>.properties`:: The item's other fields, as a Java properties file: `feed` and `title` for the reader, `url`
+(the base for relative URLs), and `enclosureMime` and `enclosureLink`, which are absent when the item has none.
+
+A new fixture is picked up by the test that parses every fixture; add assertions for it in `FeedFixturesTest`.
+
+== Feeds and items
+
+[cols="1,2,3"]
+|===
+| Feed | Fixtures | What they cover
+
+| Penny Arcade
+| `penny-arcade-comic-mpreg`, `penny-arcade-news-*`
+| A comic item that is only the text `New Comic: <title>`, with no image: that is the feed's content. News posts with
+links, an image URL with percent escapes, a linked image, an embedded YouTube video (dropped) and an embedded post
+(a quote).
+
+| xkcd.com
+| `xkcd-*`
+| A comic as one `<img>` whose `title` carries the joke, entities in the `title`, and a linked image with a `2x`
+`srcset`.
+
+| Oglaf
+| `oglaf-tabletop`, `oglaf-wizards-guild`
+| A title card and an archive banner, each linked to the comic's page; the banner's `alt` is the page URL. The comic
+itself is only on the page. Oglaf is an adult comic: these two items were chosen because their text is not explicit,
+and the fixtures contain only titles and URLs, no images.
+
+| The Perry Bible Fellowship
+| `pbf-*`
+| A comic as an `<img>` with a description as `alt` and the file name as `title`, an empty `alt`, and the "The post …
+appeared first on" footer.
+
+| Work Chronicles
+| `work-chronicles-*`
+| Substack's `<figure>` with `<picture>`, `<source srcset>` and buttons, and an image enclosure that is the original of
+the resized image in the body, which links to it. An announcement with text around the image.
+
+| Real-Time Rendering
+| `real-time-rendering-edge-anniversary`
+| A WordPress `<figure>` with a linked `<img>`, `srcset` and `sizes`.
+|===

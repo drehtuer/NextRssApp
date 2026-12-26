@@ -49,6 +49,10 @@ Reading, marking unread, starring or unstarring an entry on the device SHALL tak
 - **WHEN** a read-mark is being sent and the user marks the same entry unread before the server answers
 - **THEN** the unread mark stays queued and is delivered after the read-mark, so the server ends up with the entry unread
 
+#### Scenario: Change made while a sync is under way
+- **WHEN** the user opens an unread entry while a sync is downloading entries
+- **THEN** the entry stays read on the device after the sync, and the server marks it read shortly after the sync
+
 ### Requirement: Prompt state change delivery
 When an entry's read or starred state changes on the device and the device is online, the app SHALL attempt to deliver the change to the server promptly, without waiting for the next user-triggered sync.
 

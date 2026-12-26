@@ -159,6 +159,11 @@ request it removes exactly the ops it sent, equal in all four fields, so an op t
 stays queued. The first failure stops the delivery; ops confirmed before it are not sent again. Repeated deliveries
 are harmless, because the server's state changes are idempotent.
 
+A delivery and a sync never run at the same time: `SyncEngine` is the app's `StateChangeDelivery` and guards both with
+one lock. Otherwise a change made while a sync downloads could be delivered and leave the queue, and the sync would
+then overwrite it with the older state it had downloaded. So the change stays queued until the sync has stored its
+download, which keeps queued values, and is delivered right after it.
+
 == State machines
 
 The app's behaviour is driven by eight state machines. Each one has a defined state for every input; inputs a state does
@@ -468,7 +473,9 @@ stateDiagram-v2
 The content blocks come from `EntryContent`, which parses the body with `HtmlContentParser` and adds the enclosure.
 An image enclosure comes first unless the body already shows it: as one of its images, or as the target of a link
 around one of them, since feeds like Work Chronicles show a resized copy that links to the original. An image block
-keeps the target of the link it is wrapped in for that check. Other enclosures become a link after the content.
+keeps the target of the link it is wrapped in for that check. Other enclosures become a link after the content. The
+parser is checked against real items of the user's feeds, the
+xref:parser-fixtures.adoc[parser fixtures].
 
 `Shown` keeps the last loaded entry when a sync removes it, so the entry stays readable while it is open. `Missing`
 on the page of the entry the view was opened at makes the screen return to the entry list with the message "This
@@ -989,7 +996,7 @@ SyncWorker -> AppContainer.sync()          waits until the account is loaded
        5. GET the 200 newest items         RECENT_ITEM_COUNT; failure: stop, keep everything
        6. GET starred items                failure: stop, keep everything
        7. reconcile(server, local)         pure function in :domain -> SyncPlan
-       8. EntryStore.apply(plan)           one Room transaction
+       8. EntryStore.apply(plan)           one Room transaction; 7 and 8 again if the queue changed meanwhile
        9. SettingsStore.update(resolveLists)   lists whose folder or feed is gone show all feeds
   -> Success, or Failure(error) in the work's output data
   401 at any step -> Account.authenticationFailed()
