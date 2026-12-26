@@ -475,7 +475,7 @@ An image enclosure comes first unless the body already shows it: as one of its i
 around one of them, since feeds like Work Chronicles show a resized copy that links to the original. An image block
 keeps the target of the link it is wrapped in for that check. Other enclosures become a link after the content. The
 parser is checked against real items of the user's feeds, the
-link:../domain/src/test/resources/fixtures/README.adoc[parser fixtures].
+xref:parser-fixtures.adoc[parser fixtures].
 
 `Shown` keeps the last loaded entry when a sync removes it, so the entry stays readable while it is open. `Missing`
 on the page of the entry the view was opened at makes the screen return to the entry list with the message "This

@@ -12,7 +12,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 
 /**
- * The blocks the entry view shows for real items of the user's feeds (resources/fixtures/README.adoc), so that the
+ * The blocks the entry view shows for real items of the user's feeds (doc/parser-fixtures.adoc), so that the
  * parser is checked against the HTML the feeds actually send and not only against hand-written snippets.
  */
 class FeedFixturesTest {

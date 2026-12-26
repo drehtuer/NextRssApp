@@ -1,4 +1,7 @@
 = Parser fixtures
+ifndef::env-github[]
+include::.attributes-page.adoc[]
+endif::[]
 
 Real items from the user's Nextcloud News instance, exported from the app's database on the phone in December 2026.
 `FeedFixturesTest` checks the blocks `EntryContent` makes of them and that every fixture parses without an exception.
@@ -7,7 +10,8 @@ and `target="_blank" rel="noreferrer"` on every link.
 
 == Format
 
-Each item is two files with the same name, `<feed>-<item>`:
+Each item is two files with the same name, `<feed>-<item>`, in
+link:../domain/src/test/resources/fixtures/[domain/src/test/resources/fixtures/]:
 
 `<name>.html`:: The item's `body`, byte for byte, except that trailing spaces and tabs at line ends are removed and
 the file ends with one newline, as the repository's whitespace hooks require. Neither change is visible in HTML.

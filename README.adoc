@@ -95,6 +95,7 @@ devcontainer exec --workspace-folder . sh -c 'GRADLE_USER_HOME=$(mktemp -d) ./gr
 * xref:doc/nextcloud.adoc[Nextcloud adapter]: login with Login Flow v2, and sync with the News API.
 * xref:doc/android.adoc[Android adapter]: wiring, background work, screens, widget and credential storage.
 * xref:doc/database.adoc[Database]: tables, queries and transactions of the local database.
+* xref:doc/parser-fixtures.adoc[Parser fixtures]: the real feed items the HTML parser is tested with.
 
 == Planning
 

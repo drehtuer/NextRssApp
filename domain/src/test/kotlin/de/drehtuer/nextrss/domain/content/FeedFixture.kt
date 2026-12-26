@@ -2,8 +2,8 @@ package de.drehtuer.nextrss.domain.content
 
 /**
  * An item exported from the user's Nextcloud News instance: its body as the server sent it, and the fields of the
- * item that [EntryContent] takes. The files are in `src/test/resources/fixtures/`; their format is described in the
- * README there.
+ * item that [EntryContent] takes. The files are in `src/test/resources/fixtures/`; their format is described in
+ * `doc/parser-fixtures.adoc`.
  */
 data class FeedFixture(
     val name: String,
