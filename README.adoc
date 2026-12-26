@@ -27,6 +27,32 @@ devcontainer up   --workspace-folder .
 devcontainer exec --workspace-folder . ./gradlew coverageReports :app:assembleDebug
 ----
 
+=== Release build
+
+A release is built, signed and published by `.github/workflows/release.yml` when a tag with the version of the app
+(`versionName` in `app/build.gradle.kts`, such as `v0.1.0`) is pushed. It fails before it publishes anything if the
+APK is not signed with the release key.
+
+The key is shared by all apps. It is kept in https://github.com/drehtuer/ansible-github[ansible-github], which also
+stores it in this repository's Actions secrets; its README has the details under "Android signing keys". To build a
+signed release locally, put the keystore from there into `release.p12`, which Git ignores. `read` asks for its password
+without showing it:
+
+[source,sh]
+----
+read -rs PASSWORD && devcontainer exec --workspace-folder . \
+  --remote-env ANDROID_RELEASE_KEYSTORE_FILE=release.p12 --remote-env ANDROID_RELEASE_KEYSTORE_PASSWORD="$PASSWORD" \
+  --remote-env ANDROID_RELEASE_KEY_ALIAS=drehtuer-release \
+  ./gradlew --no-daemon --no-configuration-cache :app:assembleRelease
+----
+
+This builds `app/build/outputs/apk/release/app-release.apk`. Without the key, it is `app-release-unsigned.apk`. The same
+variables with `DEBUG` in place of `RELEASE`, and the alias `drehtuer-debug`, sign the debug build with the shared debug
+key, so that debug builds of different machines install over each other.
+
+Android does not install the release build over a debug build, because their keys differ. The debug build has to be
+uninstalled first, which deletes the data of the app on the phone.
+
 === Static analysis
 
 CI runs three checks on every module, set up once in the root `build.gradle.kts`:

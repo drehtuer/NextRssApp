@@ -35,9 +35,31 @@ android {
         buildConfig = true
     }
 
+    // The signing keys all apps share: "Android signing keys" in https://github.com/drehtuer/ansible-github. They are
+    // read from the environment, so that they never enter the repository. Without them, the release build is unsigned
+    // and the debug build has the key of the machine. See "Release build" in README.adoc.
+    signingConfigs {
+        for (key in listOf("debug", "release")) {
+            val prefix = "ANDROID_${key.uppercase()}"
+            val keystore = providers.environmentVariable("${prefix}_KEYSTORE_FILE").orNull
+            if (keystore.isNullOrEmpty()) continue
+            maybeCreate(key).apply {
+                val password = providers.environmentVariable("${prefix}_KEYSTORE_PASSWORD").get()
+                storeFile = rootProject.file(keystore)
+                storePassword = password
+                keyAlias = providers.environmentVariable("${prefix}_KEY_ALIAS").get()
+                // A PKCS12 keystore has one password for the store and its keys.
+                keyPassword = password
+            }
+        }
+    }
+
     buildTypes {
         debug {
             enableUnitTestCoverage = true
+        }
+        release {
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

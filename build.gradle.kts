@@ -18,6 +18,11 @@ sonar {
         property("sonar.androidVariant", "debug")
         // Generated code, such as Room's, is not ours to fix and would distort the coverage.
         property("sonar.exclusions", "**/build/**")
+        // The source code is public (GPL-3.0), so obfuscating the release APK hides nothing. Shrinking with R8 is a
+        // separate decision: it changes what ships, and needs testing on the phone.
+        property("sonar.issue.ignore.multicriteria", "obfuscation")
+        property("sonar.issue.ignore.multicriteria.obfuscation.ruleKey", "kotlin:S7204")
+        property("sonar.issue.ignore.multicriteria.obfuscation.resourceKey", "app/build.gradle.kts")
         // The reports are written by the task `coverageReports`, which has to run before `sonar`.
         property(
             "sonar.coverage.jacoco.xmlReportPaths",
