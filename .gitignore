@@ -5,3 +5,6 @@ local.properties
 *.iml
 .idea/
 .vscode/
+*.p12
+*.jks
+*.keystore
