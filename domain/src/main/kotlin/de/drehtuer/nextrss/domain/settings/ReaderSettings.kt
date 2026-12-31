@@ -9,14 +9,21 @@ import kotlinx.serialization.Serializable
 
 /**
  * The reader's remembered choices (design.md §5): the list the app shows ([appList], entry-list "Remembered list"),
- * whether immersive mode is on ([immersive], entry-view "Remembered reading mode"), and the list of each widget by its
- * `appWidgetId` ([widgetLists]). The defaults are the MVP's behaviour. Stored as JSON, without secrets.
+ * whether immersive mode is on ([immersive], entry-view "Remembered reading mode"), the list of each widget by its
+ * `appWidgetId` ([widgetLists]), and the text sizes of the app and of all widgets ([appTextSize], [widgetTextSize],
+ * app-settings "Remembered text sizes"), and whether the rows of the entry list and of all widgets are compact
+ * ([compactList], [compactWidget], app-settings "Row spacing section"). The defaults are the MVP's behaviour. Stored
+ * as JSON, without secrets.
  */
 @Serializable
 data class ReaderSettings(
     val appList: EntryList = EntryList.DEFAULT,
     val immersive: Boolean = false,
     val widgetLists: Map<Int, EntryList> = emptyMap(),
+    val appTextSize: UiTextSize = UiTextSize.P100,
+    val widgetTextSize: UiTextSize = UiTextSize.P100,
+    val compactList: Boolean = false,
+    val compactWidget: Boolean = false,
 ) {
     /** The list of the widget [appWidgetId]: the stored one, or all unread for a widget that has none yet. */
     fun widgetList(appWidgetId: Int): EntryList = widgetLists[appWidgetId] ?: EntryList.DEFAULT
@@ -31,7 +38,8 @@ data class ReaderSettings(
 
     /**
      * The settings after logout: the next account may have other ids, so the app's list is the default again and every
-     * widget shows all feeds, keeping its state filter. The reading mode is a preference and stays.
+     * widget shows all feeds, keeping its state filter. The reading mode, the text sizes
+     * and the row spacing are preferences and stay.
      */
     fun loggedOut(): ReaderSettings = copy(
         appList = EntryList.DEFAULT,

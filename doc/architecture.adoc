@@ -116,10 +116,17 @@ items per feed; the grouping is a decision and therefore in `:domain`, not in SQ
 Without folders and feeds, for example while logged out, the only row is All feeds.
 
 *Remembered choices* are `ReaderSettings` behind the `SettingsStore` interface: `appList` (the list the app shows),
-`immersive` (the reading mode) and `widgetLists` (the list of each widget by `appWidgetId`). The defaults, all unread,
-immersive off and no widget lists, are the MVP's behaviour. A widget without an entry shows all unread
+`immersive` (the reading mode), `widgetLists` (the list of each widget by `appWidgetId`), and `appTextSize` and
+`widgetTextSize` (the text sizes of the app and of all widgets), and `compactList` and `compactWidget` (whether the rows
+of the entry list and of all widgets have less space). The defaults, all unread, immersive off, no widget lists, 100 %
+text and normal rows, are the MVP's behaviour. A widget without an entry shows all unread
 (`widgetList(id)`). Logout applies `ReaderSettings.loggedOut()`: the app list becomes the default and every widget's
-source `All`, keeping each state filter, because the next account has other ids; the reading mode stays.
+source `All`, keeping each state filter, because the next account has other ids; the reading mode, the text
+sizes and the row spacing stay.
+
+A text size is a `UiTextSize`: 85, 100, 115, 130 or 150 `percent` of the designed size, on top of the system's font
+size. `larger()` and `smaller()` give the next step, or `null` at the end, which is what disables the button in the
+settings. The article of the entry view does not follow it (xref:android.adoc#look[Look]).
 
 == State change queue
 
@@ -662,7 +669,8 @@ with a state a widget cannot show (Read) replaced by Unread and a source that is
 `ConfigureWidget` refuses a list with a state outside `WIDGET_STATE_FILTERS`.
 
 `shownWidgetLists(settings)` is every list a placed widget shows: each stored list, and all unread for the widgets
-without one. The app watches the state of each of them to know when to redraw the widgets.
+without one. The app watches the state of each of them, and the widgets' text size and row spacing, to know when
+to redraw the widgets. Neither is part of `WidgetState`, which says what is shown and not how.
 
 == Screens and transitions
 

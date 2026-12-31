@@ -2,8 +2,12 @@ package de.drehtuer.nextrss.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -37,6 +41,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.RowScope
+import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -53,8 +58,10 @@ import androidx.glance.text.TextStyle
 import de.drehtuer.nextrss.R
 import de.drehtuer.nextrss.container
 import de.drehtuer.nextrss.domain.entry.EmptyKind
+import de.drehtuer.nextrss.domain.entry.EntryList
 import de.drehtuer.nextrss.domain.entry.EntrySummary
 import de.drehtuer.nextrss.domain.entry.ListTitle
+import de.drehtuer.nextrss.domain.settings.UiTextSize
 import de.drehtuer.nextrss.domain.widget.WidgetState
 import de.drehtuer.nextrss.ui.EntryIntents
 import de.drehtuer.nextrss.ui.MainActivity
@@ -71,13 +78,19 @@ import kotlinx.coroutines.launch
  */
 class NextRssWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val states = context.container.widgetState(GlanceAppWidgetManager(context).getAppWidgetId(id))
+        val container = context.container
+        val states = container.widgetState(GlanceAppWidgetManager(context).getAppWidgetId(id))
         // Every redraw may start anew here. Until the content is provided, the launcher keeps what the widget
-        // showed, so wait for the stored list instead of drawing an empty widget first.
+        // showed, so wait for the stored list and look instead of drawing an empty widget or another
+        // size first.
         val stored = states.first { it != WidgetState.Loading }
+        val storedLook = container.widgetLook.first()
         provideContent {
             val state by states.collectAsState(stored)
-            GlanceTheme(colors = ColorProviders(light = LightColors, dark = DarkColors)) { WidgetContent(state) }
+            val look by container.widgetLook.collectAsState(storedLook)
+            GlanceTheme(colors = ColorProviders(light = LightColors, dark = DarkColors)) {
+                WidgetContent(state, look)
+            }
         }
     }
 }
@@ -125,8 +138,21 @@ object WidgetTags {
 /** The rows' colour, Cloudsync's surface-container, which Glance's colour providers have no role for. */
 private val RowColor = ColorProvider(day = LightColors.surfaceContainer, night = DarkColors.surfaceContainer)
 
+/** The text size [WidgetContent] was given; every text takes its size from [scaled]. */
+private val LocalTextSize = staticCompositionLocalOf { UiTextSize.P100 }
+
+/** The designed size [sp] in the widget's text size (home-widget "Widget text size"). */
 @Composable
-fun WidgetContent(state: WidgetState) {
+@ReadOnlyComposable
+private fun scaled(sp: Int): TextUnit = (sp * LocalTextSize.current.factor).sp
+
+@Composable
+fun WidgetContent(state: WidgetState, look: WidgetLook) {
+    CompositionLocalProvider(LocalTextSize provides look.textSize) { Content(state, look.compact) }
+}
+
+@Composable
+private fun Content(state: WidgetState, compact: Boolean) {
     Column(
         GlanceModifier.fillMaxSize().appWidgetBackground().background(GlanceTheme.colors.surface)
             .cornerRadius(android.R.dimen.system_app_widget_background_radius)
@@ -136,15 +162,16 @@ fun WidgetContent(state: WidgetState) {
         when (state) {
             WidgetState.Loading -> Unit
             WidgetState.LoggedOut -> LoggedOut()
-            is WidgetState.Entries -> state.emptyKind?.let { Empty(it) } ?: Entries(state)
+            is WidgetState.Entries -> state.emptyKind?.let { Empty(it) } ?: Entries(state, compact)
         }
     }
 }
 
+/** At least 48 dp high, the height of what stands beside the title, and higher when the title's lines need it. */
 @Composable
 private fun Header(state: WidgetState) {
     val context = LocalContext.current
-    Row(GlanceModifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(
             GlanceModifier.defaultWeight().padding(start = 8.dp).clickable(openApp(context, state))
                 .semantics { testTag = WidgetTags.TITLE },
@@ -153,7 +180,7 @@ private fun Header(state: WidgetState) {
                 if (state is WidgetState.Entries) state.title.text(context) else context.getString(R.string.app_name),
                 style = TextStyle(
                     color = GlanceTheme.colors.onSurface,
-                    fontSize = 16.sp,
+                    fontSize = scaled(16),
                     fontWeight = FontWeight.Medium,
                 ),
                 maxLines = 1,
@@ -161,7 +188,7 @@ private fun Header(state: WidgetState) {
             if (state is WidgetState.Entries) {
                 Text(
                     context.getString(state.list.state.label),
-                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
+                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = scaled(12)),
                     maxLines = 1,
                 )
             }
@@ -194,6 +221,9 @@ private fun Header(state: WidgetState) {
                     modifier = GlanceModifier.size(48.dp).padding(12.dp).clickable(actionRunCallback<RefreshAction>()),
                 )
             }
+        } else {
+            // Without a width the spacer would take the whole row.
+            Spacer(GlanceModifier.width(1.dp).height(48.dp))
         }
     }
 }
@@ -205,46 +235,49 @@ private fun openApp(context: Context, state: WidgetState): Action = when (state)
 }
 
 @Composable
-private fun Entries(state: WidgetState.Entries) {
-    val context = LocalContext.current
+private fun Entries(state: WidgetState.Entries, compact: Boolean) {
     LazyColumn(GlanceModifier.fillMaxSize().semantics { testTag = WidgetTags.LIST }) {
-        items(state.entries, itemId = { it.itemId }) { entry ->
-            Box(GlanceModifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                Row(
-                    GlanceModifier.fillMaxWidth().background(
-                        RowColor,
-                    ).cornerRadius(12.dp).padding(horizontal = 12.dp, vertical = 10.dp)
-                        .clickable(actionStartActivity(EntryIntents.open(context, entry.itemId, state.list)))
-                        .semantics { testTag = WidgetTags.row(entry.itemId) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    EntryTexts(entry)
-                    if (entry.starred) StarMarker(entry.itemId)
-                }
-            }
+        items(state.entries, itemId = { it.itemId }) { entry -> EntryRow(entry, state.list, compact) }
+    }
+}
+
+/** The row of [entry] and the gap below it; a tap opens it in [list]. [compact] leaves less space in and below it. */
+@Composable
+internal fun EntryRow(entry: EntrySummary, list: EntryList, compact: Boolean) {
+    val context = LocalContext.current
+    Box(GlanceModifier.fillMaxWidth().padding(bottom = if (compact) 2.dp else 4.dp)) {
+        Row(
+            GlanceModifier.fillMaxWidth().background(RowColor).cornerRadius(12.dp)
+                .padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 10.dp)
+                .clickable(actionStartActivity(EntryIntents.open(context, entry.itemId, list)))
+                .semantics { testTag = WidgetTags.row(entry.itemId) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            EntryTexts(entry, compact)
+            if (entry.starred) StarMarker(entry.itemId)
         }
     }
 }
 
 /** The entry's title, or the placeholder, and its feed. */
 @Composable
-private fun RowScope.EntryTexts(entry: EntrySummary) {
+private fun RowScope.EntryTexts(entry: EntrySummary, compact: Boolean) {
     val context = LocalContext.current
     Column(GlanceModifier.defaultWeight()) {
         Text(
             entry.title ?: context.getString(R.string.entry_untitled),
             style = TextStyle(
                 color = if (entry.title == null) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.onSurface,
-                fontSize = 14.sp,
+                fontSize = scaled(14),
                 fontWeight = FontWeight.Medium,
             ),
             maxLines = 2,
         )
         Text(
             entry.feedTitle,
-            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
+            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = scaled(12)),
             maxLines = 1,
-            modifier = GlanceModifier.padding(top = 2.dp),
+            modifier = GlanceModifier.padding(top = if (compact) 0.dp else 2.dp),
         )
     }
 }
@@ -279,7 +312,7 @@ private fun Empty(kind: EmptyKind) {
             LocalContext.current.getString(text),
             style = TextStyle(
                 color = GlanceTheme.colors.onSurfaceVariant,
-                fontSize = 14.sp,
+                fontSize = scaled(14),
                 textAlign = TextAlign.Center,
             ),
         )
@@ -307,7 +340,11 @@ private fun LoggedOut() {
         )
         Text(
             LocalContext.current.getString(R.string.widget_logged_out),
-            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, textAlign = TextAlign.Center),
+            style = TextStyle(
+                color = GlanceTheme.colors.onSurface,
+                fontSize = scaled(14),
+                textAlign = TextAlign.Center,
+            ),
             modifier = GlanceModifier.padding(top = 8.dp),
         )
     }

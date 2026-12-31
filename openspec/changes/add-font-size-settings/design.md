@@ -68,9 +68,22 @@ Two new keys in `settings.json`; a missing key means the default. The serializer
 
 A "Text size" section between "Account" and "About", with a row each for "App" and "Widget": the label, a − button, the percent and a + button. The buttons are 48 dp and have content descriptions that name the setting ("Larger app text"). The percent is announced as a live region, so TalkBack reads the new value. `SettingsViewModel` exposes both sizes in `SettingsState` and stores a change with `settings.update`.
 
+### 8. Compact rows
+
+`ReaderSettings` gains `compactList` and `compactWidget`, both false by default. Only spacing changes, never text or icons:
+
+| | Normal | Compact |
+| --- | --- | --- |
+| Entry list: row's minimum height, vertical padding, title to feed | 72, 12, 4 dp | 48, 4, 0 dp |
+| Widget: row's vertical padding, title to feed, gap between rows | 10, 2, 4 dp | 6, 0, 2 dp |
+
+A row of the entry list stays at least 48 dp high, Material's touch target. `NextRssTheme(settings)` provides `LocalCompactRows` together with the text size, so the list never appears in the other spacing first. In the widget, `WidgetLook(textSize, compact)` replaces the text size of decision 6 in `WidgetContent`, `AllWidgets` and the container.
+
+*Alternative:* one switch for both. The app and the widget have separate text sizes for the same reason: the widget is short of space, the app is not. Rejected.
+
 ## Risks / Trade-offs
 
-- [150 % on top of a system font size of 200 % leaves little room] → Heights grow and screens scroll; long titles are still shortened with an ellipsis, as today. Robolectric tests cover the combination, and task 6.3 checks it on the phone.
+- [150 % on top of a system font size of 200 % leaves little room] → Heights grow and screens scroll; long titles are still shortened with an ellipsis, as today. Robolectric tests cover the combination, and task 7.3 checks it on the phone.
 - [Until `add-reading-mode` is implemented, the article text cannot be changed in the app at all] → Accepted; that setting is fully planned there.
 - [A larger widget text shows fewer entries] → It is the user's choice, and the list scrolls.
 - [A future screen sets its own `sp` size and does not scale] → `doc/android.adoc` states the rule: text styles come from the theme only.
@@ -81,4 +94,4 @@ No migration: missing keys mean 100 %. A rollback to an older build ignores the 
 
 ## Open Questions
 
-- Whether all five steps are useful on the phone. Task 6.3 tries them; the list is one enum, so removing a step changes neither the approach nor the other tasks.
+- Whether all five steps are useful on the phone. Task 7.3 tries them; the list is one enum, so removing a step changes neither the approach nor the other tasks.

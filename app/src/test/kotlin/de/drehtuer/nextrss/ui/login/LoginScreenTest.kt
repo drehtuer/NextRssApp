@@ -1,12 +1,15 @@
 package de.drehtuer.nextrss.ui.login
 
 import android.content.Context
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import de.drehtuer.nextrss.R
 import de.drehtuer.nextrss.domain.account.Credentials
@@ -16,6 +19,8 @@ import de.drehtuer.nextrss.domain.login.LoginError
 import de.drehtuer.nextrss.domain.login.LoginEvent
 import de.drehtuer.nextrss.domain.login.LoginState
 import de.drehtuer.nextrss.domain.service.ServiceError
+import de.drehtuer.nextrss.ui.LargestText
+import de.drehtuer.nextrss.ui.assertFitsVertically
 import de.drehtuer.nextrss.ui.theme.BannerTags
 import java.time.Instant
 import kotlin.test.assertEquals
@@ -23,9 +28,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
 /** The login screen in every state of the login state machine (nextcloud-auth spec). */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LoginScreenTest {
     @get:Rule
     val compose = createComposeRule()
@@ -121,6 +128,25 @@ class LoginScreenTest {
         text(R.string.login_reopen_browser).performClick()
         text(R.string.login_start_over).performClick()
         assertEquals(listOf(LoginEvent.CheckAgain, LoginEvent.ReopenBrowser, LoginEvent.StartOver), events)
+    }
+
+    private val buttons = listOf(R.string.login_check_again, R.string.login_reopen_browser, R.string.login_start_over)
+
+    @Test
+    fun `the buttons are 48 dp high at 100 percent`() {
+        show(LoginState.WaitingForBrowser(server, start, Instant.EPOCH))
+        buttons.forEach { text(it).assertHeightIsEqualTo(48.dp) }
+    }
+
+    @Test
+    fun `the buttons grow with the largest text and can be reached (app-settings Largest text)`() {
+        compose.setContent {
+            LargestText { LoginScreen(LoginState.WaitingForBrowser(server, start, Instant.EPOCH), onEvent = {}) }
+        }
+        buttons.forEach {
+            compose.onNodeWithText(context.getString(it), useUnmergedTree = true).assertFitsVertically(text(it))
+            text(it).performScrollTo().assertIsDisplayed()
+        }
     }
 
     @Test

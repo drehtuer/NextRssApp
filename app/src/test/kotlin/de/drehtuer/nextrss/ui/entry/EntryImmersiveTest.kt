@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.test.core.app.ApplicationProvider
 import de.drehtuer.nextrss.R
@@ -36,7 +37,6 @@ import de.drehtuer.nextrss.domain.entry.OpenedEntry
 import de.drehtuer.nextrss.domain.entry.PagerSnapshot
 import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.ui.theme.ReadingPadding
-import de.drehtuer.nextrss.ui.theme.TopBarHeight
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -186,7 +186,7 @@ class EntryImmersiveTest {
         val feed = compose.onNodeWithText("Example Comic").getBoundsInRoot().top
         assertEquals(hidden, feed)
         // Robolectric lays out no system bars, so the top bar ends at its own height.
-        assertTrue("feed name at $feed lies under the top bar", feed >= TopBarHeight)
+        assertTrue("feed name at $feed lies under the top bar", feed >= 64.dp)
     }
 
     @Test

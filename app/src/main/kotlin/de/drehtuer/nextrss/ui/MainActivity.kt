@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
         // After a configuration change it is already shown.
         if (savedInstanceState == null) deepLink.value = EntryIntents.parse(intent)
         setContent {
-            NextRssTheme {
+            NextRssTheme(container.settings) {
                 NextRssNavigation(container, deepLink, onDeepLinkHandled = { deepLink.value = null })
             }
         }

@@ -4,6 +4,7 @@ import de.drehtuer.nextrss.domain.entry.EntryList
 import de.drehtuer.nextrss.domain.entry.EntrySource
 import de.drehtuer.nextrss.domain.entry.StateFilter
 import de.drehtuer.nextrss.domain.settings.ReaderSettings
+import de.drehtuer.nextrss.domain.settings.UiTextSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -62,6 +63,44 @@ class DataStoreSettingsStoreTest {
     fun `immersive mode survives a restart (entry-view Remembered reading mode)`() = runBlocking {
         store().update { it.copy(immersive = true) }
         assertEquals(true, restarted().settings.first().immersive)
+    }
+
+    @Test
+    fun `both text sizes survive a restart (app-settings Remembered text sizes)`() = runBlocking {
+        store().update { it.copy(appTextSize = UiTextSize.P130, widgetTextSize = UiTextSize.P85) }
+        assertEquals(
+            ReaderSettings(appTextSize = UiTextSize.P130, widgetTextSize = UiTextSize.P85),
+            restarted().settings.first(),
+        )
+    }
+
+    @Test
+    fun `each row spacing survives a restart (app-settings Row spacing remembered)`() = runBlocking {
+        store().update { it.copy(compactList = true) }
+        assertEquals(ReaderSettings(compactList = true), restarted().settings.first())
+        restarted().update { ReaderSettings(compactWidget = true) }
+        assertEquals(ReaderSettings(compactWidget = true), restarted().settings.first())
+    }
+
+    @Test
+    fun `a file from before the text sizes reads as 100 percent`() = runBlocking {
+        file.writeText("""{"immersive":true,"widgetLists":{}}""")
+        assertEquals(
+            ReaderSettings(immersive = true, appTextSize = UiTextSize.P100, widgetTextSize = UiTextSize.P100),
+            store().settings.first(),
+        )
+    }
+
+    @Test
+    fun `a text size it does not know reads as 100 percent and keeps the other settings`() = runBlocking {
+        file.writeText(
+            """{"widgetLists":{"7":{"state":"READ","source":{"type":"feed","feedId":3}}},""" +
+                """"appTextSize":"P175","widgetTextSize":"P115"}""",
+        )
+        assertEquals(
+            ReaderSettings(widgetLists = mapOf(7 to feedRead), widgetTextSize = UiTextSize.P115),
+            store().settings.first(),
+        )
     }
 
     @Test

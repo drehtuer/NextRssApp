@@ -44,6 +44,8 @@ import de.drehtuer.nextrss.domain.widget.widgetState
 import de.drehtuer.nextrss.nextcloud.Nextcloud
 import de.drehtuer.nextrss.nextcloud.NextcloudHttp
 import de.drehtuer.nextrss.sync.SyncController
+import de.drehtuer.nextrss.widget.WidgetLook
+import de.drehtuer.nextrss.widget.widgetLook
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -83,7 +85,7 @@ class AppContainer(
     val account = Account(storage.credentialStore)
     val localStore = RoomLocalStore(storage.database)
 
-    /** The reader's remembered lists and reading mode. */
+    /** The reader's remembered lists, reading mode, text sizes and row spacing. */
     val settings: SettingsStore = storage.settings
     val loginFlowService = network.loginFlowService
     val imageHttpClient = network.imageHttpClient
@@ -133,17 +135,22 @@ class AppContainer(
 
     /**
      * What all widgets show together: the stored list of each widget, and the state of every list a widget shows
-     * ([shownWidgetLists]). It changes whenever one widget's content changes, so the widgets are redrawn on it.
+     * ([shownWidgetLists]), and their look. It changes whenever one widget's content or the look changes, so
+     * the widgets are redrawn on it.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val allWidgets: Flow<AllWidgets> by lazy {
-        settings.settings.map { it.widgetLists }.distinctUntilChanged().flatMapLatest { lists ->
+        val shownSettings = settings.settings.map { it.widgetLists to it.widgetLook }.distinctUntilChanged()
+        shownSettings.flatMapLatest { (lists, look) ->
             val shown = shownWidgetLists(ReaderSettings(widgetLists = lists))
             combine(shown.map { list -> listState(flowOf(list), ::widgetState).map { list to it } }) { states ->
-                AllWidgets(lists, states.toMap())
+                AllWidgets(lists, states.toMap(), look)
             }
         }
     }
+
+    /** The text size and row spacing of all widgets (home-widget "Widget text size", "Compact widget rows"). */
+    val widgetLook: Flow<WidgetLook> by lazy { settings.settings.map { it.widgetLook }.distinctUntilChanged() }
 
     /** What the configuration screen of the widget [appWidgetId] offers, from the account and the stored sources. */
     fun widgetConfigState(appWidgetId: Int): Flow<WidgetConfigState> =
@@ -196,9 +203,13 @@ class AppContainer(
 
     /**
      * The stored [lists] of the widgets by `appWidgetId`, and the [states] of every list a widget shows; a widget
-     * without a stored list shows `EntryList.DEFAULT`.
+     * without a stored list shows `EntryList.DEFAULT`. All widgets have the same [look].
      */
-    data class AllWidgets(val lists: Map<Int, EntryList>, val states: Map<EntryList, WidgetState>)
+    data class AllWidgets(
+        val lists: Map<Int, EntryList>,
+        val states: Map<EntryList, WidgetState>,
+        val look: WidgetLook,
+    )
 
     companion object {
         /** The container of the running app, with the real Keystore, database, network and WorkManager. */

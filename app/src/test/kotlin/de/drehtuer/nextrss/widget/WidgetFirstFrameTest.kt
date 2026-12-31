@@ -51,14 +51,18 @@ class WidgetFirstFrameTest {
 }
 
 /** The texts a widget draws first, when [gate] holds what it needs until it had the time to draw without it. */
+internal suspend fun firstFrame(context: Context, gate: CompletableDeferred<Unit>): List<String> =
+    firstFrameView(context, gate).texts()
+
+/** The view a widget draws first, as [firstFrame]. */
 @OptIn(ExperimentalGlanceApi::class)
-internal suspend fun firstFrame(context: Context, gate: CompletableDeferred<Unit>): List<String> = coroutineScope {
+internal suspend fun firstFrameView(context: Context, gate: CompletableDeferred<Unit>): View = coroutineScope {
     val frame = async(Dispatchers.Default) {
         NextRssWidget().runComposition(context, sizes = listOf(DpSize(300.dp, 300.dp))).first()
     }
     delay(1_000)
     gate.complete(Unit)
-    withTimeout(10_000) { frame.await() }.apply(context, FrameLayout(context)).texts()
+    withTimeout(10_000) { frame.await() }.apply(context, FrameLayout(context))
 }
 
 /** The texts of this view and the views in it. */

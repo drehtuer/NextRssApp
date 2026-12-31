@@ -32,8 +32,11 @@ import de.drehtuer.nextrss.domain.entry.TestData.feed
 import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.domain.login.PollResult
 import de.drehtuer.nextrss.domain.service.ServiceError
+import de.drehtuer.nextrss.domain.settings.ReaderSettings
+import de.drehtuer.nextrss.domain.settings.UiTextSize
 import de.drehtuer.nextrss.ui.entries.EntryListTags
 import de.drehtuer.nextrss.ui.entry.EntryTags
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -461,5 +464,22 @@ class NavigationTest {
         compose.waitForIdle()
         compose.onNodeWithContentDescription(string(R.string.action_back)).assertDoesNotExist()
         assertEquals(false, systemBarsRequested())
+    }
+
+    @Test
+    fun `nothing is shown before the text size is read, then the app in that size (App restarted)`() {
+        app.settings.settings.value = ReaderSettings(appTextSize = UiTextSize.P130)
+        val gate = CompletableDeferred<Unit>().also { app.gatedSettings.gate = it }
+        launch()
+        awaitValue(container.account.state) { it == AccountState.LoggedOut }
+        compose.waitForIdle()
+        compose.onNodeWithText(string(R.string.login_title)).assertDoesNotExist()
+
+        gate.complete(Unit)
+
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasText(string(R.string.login_title))).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(24f * 1.3f, compose.onNodeWithText(string(R.string.login_title)).fontSize().value, 0.01f)
     }
 }

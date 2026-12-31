@@ -188,6 +188,10 @@ private fun NavGraphBuilder.settingsScreens(container: AppContainer, nav: NavHos
         val state by vm.state.collectAsStateWithLifecycle()
         SettingsScreen(
             state = state,
+            onAppTextSize = vm::changeAppTextSize,
+            onWidgetTextSize = vm::changeWidgetTextSize,
+            onCompactList = vm::setCompactList,
+            onCompactWidget = vm::setCompactWidget,
             onLogout = vm::logoutRequested,
             onConfirmLogout = vm::logoutConfirmed,
             onConfirmOfflineLogout = vm::offlineLogoutConfirmed,

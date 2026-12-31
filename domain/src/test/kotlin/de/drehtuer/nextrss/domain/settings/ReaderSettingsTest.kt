@@ -106,6 +106,33 @@ class ReaderSettingsTest {
     }
 
     @Test
+    fun `the text sizes are 100 percent until they are changed (app-settings Sizes shown)`() {
+        assertEquals(UiTextSize.P100, ReaderSettings().appTextSize)
+        assertEquals(UiTextSize.P100, ReaderSettings().widgetTextSize)
+    }
+
+    @Test
+    fun `logout and a sync keep both text sizes (app-settings Logout)`() {
+        val settings = ReaderSettings(
+            appList = starredOfA,
+            appTextSize = UiTextSize.P115,
+            widgetTextSize = UiTextSize.P130,
+        )
+        val reset = settings.copy(appList = EntryList.DEFAULT)
+        assertEquals(reset, settings.loggedOut())
+        val resolved = settings.copy(appList = EntryList(StateFilter.STARRED))
+        assertEquals(resolved, resolveLists(settings, folders = emptyList(), feeds = emptyList()))
+    }
+
+    @Test
+    fun `rows are not compact until chosen, and logout and a sync keep the choice (Row spacing section)`() {
+        assertEquals(false to false, ReaderSettings().run { compactList to compactWidget })
+        val settings = ReaderSettings(compactList = true, compactWidget = true)
+        assertEquals(settings, settings.loggedOut())
+        assertEquals(settings, resolveLists(settings, folders = emptyList(), feeds = emptyList()))
+    }
+
+    @Test
     fun `settings are stored as JSON, and missing fields are the defaults`() {
         val settings = ReaderSettings(appList = starredOfA, immersive = true, widgetLists = mapOf(7 to unreadOfComics))
         val json = Json.encodeToString(ReaderSettings.serializer(), settings)

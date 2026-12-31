@@ -40,7 +40,7 @@ class WidgetConfigActivity : ComponentActivity() {
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
         val app = applicationContext
         setContent {
-            NextRssTheme {
+            NextRssTheme(container.settings) {
                 val model = viewModel {
                     WidgetConfigViewModel(container, appWidgetId) { NextRssWidget().updateAll(app) }
                 }

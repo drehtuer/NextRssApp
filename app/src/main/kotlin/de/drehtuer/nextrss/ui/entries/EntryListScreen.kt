@@ -61,6 +61,7 @@ import de.drehtuer.nextrss.domain.sync.SyncProblem
 import de.drehtuer.nextrss.ui.theme.Banner
 import de.drehtuer.nextrss.ui.theme.BannerStyle
 import de.drehtuer.nextrss.ui.theme.InsetDivider
+import de.drehtuer.nextrss.ui.theme.LocalCompactRows
 import de.drehtuer.nextrss.ui.theme.NextRssTopBar
 import de.drehtuer.nextrss.ui.theme.ScreenPadding
 import de.drehtuer.nextrss.ui.theme.SyncColors
@@ -250,24 +251,28 @@ private fun Entries(state: EntryListState?, actions: EntryListActions) {
 
 /**
  * A read row is dimmed: its title is lighter in weight as well as in colour. A starred row ends with a star icon
- * (entry-list "Read and starred rows").
+ * (entry-list "Read and starred rows"). With [LocalCompactRows] it has less space, but stays a 48 dp touch target.
  */
 @Composable
 private fun EntryRow(entry: EntrySummary, onOpen: (Long) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val compact = LocalCompactRows.current
     val readState = stringResource(R.string.entry_state_read)
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp)
+            .heightIn(min = if (compact) 48.dp else 72.dp)
             .testTag(EntryListTags.ROW)
             .clickable { onOpen(entry.itemId) }
             .semantics { if (!entry.unread) stateDescription = readState }
-            .padding(horizontal = ScreenPadding, vertical = 12.dp),
+            .padding(horizontal = ScreenPadding, vertical = if (compact) 4.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+        Column(
+            Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 4.dp, Alignment.CenterVertically),
+        ) {
             Text(
                 entry.title ?: stringResource(R.string.entry_untitled),
                 style = MaterialTheme.typography.bodyLarge,

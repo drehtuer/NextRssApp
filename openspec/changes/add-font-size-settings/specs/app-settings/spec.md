@@ -52,3 +52,18 @@ The app SHALL remember the text sizes of the app and the widget across app resta
 #### Scenario: Logout
 - **WHEN** the user set the text sizes to 115 % and logs out
 - **THEN** the login screen and the widgets still have the text size 115 %
+
+### Requirement: Row spacing section
+The settings screen SHALL have a "Row spacing" section with a switch for a compact entry list and one for compact widgets. Both SHALL be off by default, SHALL be independent of each other, and SHALL be kept across app restarts and logout.
+
+#### Scenario: Off by default
+- **WHEN** the user opens settings without having changed the row spacing
+- **THEN** both switches are off
+
+#### Scenario: Independent switches
+- **WHEN** the user turns on "Compact widget"
+- **THEN** "Compact entry list" stays off
+
+#### Scenario: Row spacing remembered
+- **WHEN** the user turns on both switches, logs out and restarts the app
+- **THEN** both switches are still on

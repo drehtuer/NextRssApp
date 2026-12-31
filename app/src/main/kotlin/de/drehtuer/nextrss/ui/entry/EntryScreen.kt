@@ -34,7 +34,7 @@ import de.drehtuer.nextrss.domain.entry.ImmersiveEvent
 import de.drehtuer.nextrss.domain.entry.ImmersiveState
 import de.drehtuer.nextrss.domain.entry.OpenedEntry
 import de.drehtuer.nextrss.domain.entry.PagerSnapshot
-import de.drehtuer.nextrss.ui.theme.TopBarHeight
+import de.drehtuer.nextrss.ui.theme.topBarHeight
 
 object EntryTags {
     const val PAGER = "entry-pager"
@@ -124,7 +124,7 @@ fun EntryScreen(
                 key = { pages.itemIds[it] },
                 modifier = Modifier.fillMaxSize().padding(insets).testTag(EntryTags.PAGER),
             ) { page ->
-                val top = if (immersive.immersive) TopBarHeight else 0.dp
+                val top = if (immersive.immersive) topBarHeight() else 0.dp
                 Page(pages.itemIds[page], page == pages.startPage, pageState, actions) { opened, modifier ->
                     Content(opened, imageLoader, modifier, top)
                 }

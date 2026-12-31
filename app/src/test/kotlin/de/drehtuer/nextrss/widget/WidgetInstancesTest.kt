@@ -16,6 +16,7 @@ import de.drehtuer.nextrss.domain.entry.TestData.feed
 import de.drehtuer.nextrss.domain.entry.TestData.folder
 import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.domain.settings.ReaderSettings
+import de.drehtuer.nextrss.domain.settings.UiTextSize
 import de.drehtuer.nextrss.domain.widget.WidgetState
 import de.drehtuer.nextrss.ui.EntryIntents
 import kotlinx.coroutines.CompletableDeferred
@@ -57,7 +58,7 @@ class WidgetInstancesTest {
         }
         runGlanceAppWidgetUnitTest {
             setContext(app)
-            provideComposable { WidgetContent(state) }
+            provideComposable { WidgetContent(state, WidgetLook(UiTextSize.P100)) }
             checks()
         }
     }
