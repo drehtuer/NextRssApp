@@ -2,12 +2,15 @@ package de.drehtuer.nextrss.ui.settings
 
 import de.drehtuer.nextrss.BuildConfig
 import de.drehtuer.nextrss.TestApplication
+import de.drehtuer.nextrss.awaitTrue
 import de.drehtuer.nextrss.awaitValue
 import de.drehtuer.nextrss.domain.account.AccountState
 import de.drehtuer.nextrss.domain.entry.SyncPlan
 import de.drehtuer.nextrss.domain.entry.TestData.feed
 import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.domain.service.ServiceError
+import de.drehtuer.nextrss.domain.settings.ReaderSettings
+import de.drehtuer.nextrss.domain.settings.UiTextSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -46,9 +49,50 @@ class SettingsViewModelTest {
                 BuildConfig.VERSION_NAME,
                 BuildConfig.VERSION_CODE,
                 null,
+                UiTextSize.P100,
+                UiTextSize.P100,
             ),
             state,
         )
+    }
+
+    @Test
+    fun `a changed text size is stored and shown, and the other one stays (Independent sizes)`() {
+        val vm = SettingsViewModel(container)
+
+        vm.changeAppTextSize(UiTextSize::larger)
+        awaitTrue { app.settings.settings.value == ReaderSettings(appTextSize = UiTextSize.P115) }
+
+        vm.changeWidgetTextSize(UiTextSize::smaller)
+        val both = ReaderSettings(appTextSize = UiTextSize.P115, widgetTextSize = UiTextSize.P85)
+        awaitTrue { app.settings.settings.value == both }
+        awaitValue(vm.state) { it.appTextSize == UiTextSize.P115 && it.widgetTextSize == UiTextSize.P85 }
+    }
+
+    @Test
+    fun `each row spacing is stored and shown (Independent switches)`() {
+        val vm = SettingsViewModel(container)
+
+        vm.setCompactWidget(true)
+        awaitTrue { app.settings.settings.value == ReaderSettings(compactWidget = true) }
+        vm.setCompactList(true)
+        awaitValue(vm.state) { it.compactList && it.compactWidget }
+        vm.setCompactWidget(false)
+
+        awaitTrue { app.settings.settings.value == ReaderSettings(compactList = true) }
+    }
+
+    @Test
+    fun `at a limit the stored text sizes stay (Limits)`() {
+        val limits = ReaderSettings(appTextSize = UiTextSize.P150, widgetTextSize = UiTextSize.P85)
+        app.settings.settings.value = limits
+        val vm = SettingsViewModel(container)
+
+        vm.changeAppTextSize(UiTextSize::larger)
+        vm.changeWidgetTextSize(UiTextSize::smaller)
+
+        awaitTrue { app.settings.updates == 2 }
+        assertEquals(limits, app.settings.settings.value)
     }
 
     @Test

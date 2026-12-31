@@ -51,6 +51,7 @@ import coil3.compose.SubcomposeAsyncImage
 import de.drehtuer.nextrss.R
 import de.drehtuer.nextrss.domain.content.ContentBlock
 import de.drehtuer.nextrss.domain.entry.OpenedEntry
+import de.drehtuer.nextrss.ui.theme.NextRssTypography
 import de.drehtuer.nextrss.ui.theme.ReaderTypography
 import de.drehtuer.nextrss.ui.theme.ReadingPadding
 import java.time.ZoneId
@@ -74,15 +75,23 @@ internal fun Gone(modifier: Modifier) {
     }
 }
 
+/**
+ * The article: header and content. It keeps the designed text size whatever the app's text size is (app-settings "App
+ * text size"), so its theme has the unscaled typography.
+ */
 @Composable
 internal fun Content(opened: OpenedEntry, imageLoader: ImageLoader, modifier: Modifier, top: Dp = 0.dp) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize().testTag(EntryTags.CONTENT),
-        contentPadding = PaddingValues(start = ReadingPadding, end = ReadingPadding, top = top + 8.dp, bottom = 32.dp),
-    ) {
-        item { Header(opened) }
-        itemsIndexed(opened.blocks) { index, block ->
-            Block(block, imageLoader, Modifier.padding(top = blockGap(opened.blocks.getOrNull(index - 1), block)))
+    MaterialTheme(typography = NextRssTypography) {
+        LazyColumn(
+            modifier = modifier.fillMaxSize().testTag(EntryTags.CONTENT),
+            contentPadding =
+            PaddingValues(start = ReadingPadding, end = ReadingPadding, top = top + 8.dp, bottom = 32.dp),
+        ) {
+            item { Header(opened) }
+            itemsIndexed(opened.blocks) { index, block ->
+                val gap = blockGap(opened.blocks.getOrNull(index - 1), block)
+                Block(block, imageLoader, Modifier.padding(top = gap))
+            }
         }
     }
 }

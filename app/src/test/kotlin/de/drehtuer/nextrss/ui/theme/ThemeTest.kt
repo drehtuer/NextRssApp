@@ -3,6 +3,7 @@ package de.drehtuer.nextrss.ui.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.TextStyle
@@ -11,7 +12,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.drehtuer.nextrss.domain.settings.UiTextSize
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -117,6 +121,41 @@ class ThemeTest {
         }
     }
 
+    /** All styles of a typography by name, from Material's own list of slots. */
+    private fun Typography.slots(): Map<String, TextStyle> = Typography::class.java.methods
+        .filter { it.returnType == TextStyle::class.java && it.parameterCount == 0 }
+        .associate { it.name to it.invoke(this) as TextStyle }
+
+    @Test
+    fun `scaling multiplies size, line height and letter spacing of every slot (Larger app text)`() {
+        val designed = NextRssTypography.slots()
+        val scaled = NextRssTypography.scaled(1.5f).slots()
+        assertTrue(designed.size >= 15, "${designed.keys}")
+        assertEquals(
+            designed.mapValues { (_, style) ->
+                style.copy(
+                    fontSize = style.fontSize * 1.5f,
+                    lineHeight = style.lineHeight * 1.5f,
+                    letterSpacing = style.letterSpacing * 1.5f,
+                )
+            },
+            scaled,
+        )
+    }
+
+    @Test
+    fun `at 100 percent the typography is the designed one`() {
+        assertSame(NextRssTypography, NextRssTypography.scaled(1f))
+    }
+
+    @Test
+    fun `the theme shows the typography in the chosen size`() {
+        lateinit var seen: Typography
+        compose.setContent { NextRssTheme(UiTextSize.P115) { seen = MaterialTheme.typography } }
+        compose.waitForIdle()
+        assertEquals(NextRssTypography.scaled(1.15f), seen)
+    }
+
     @Test
     fun `the entry body has its own reading styles`() {
         with(ReaderTypography) {
@@ -156,7 +195,12 @@ class ThemeTest {
 
     private fun themed(dark: Boolean): Pair<ColorScheme, SyncColors> {
         lateinit var seen: Pair<ColorScheme, SyncColors>
-        compose.setContent { NextRssTheme(darkTheme = dark) { seen = MaterialTheme.colorScheme to SyncColors.current } }
+        compose.setContent {
+            NextRssTheme(UiTextSize.P100, darkTheme = dark) {
+                seen =
+                    MaterialTheme.colorScheme to SyncColors.current
+            }
+        }
         compose.waitForIdle()
         return seen
     }

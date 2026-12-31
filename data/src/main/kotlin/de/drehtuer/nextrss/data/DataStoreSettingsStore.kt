@@ -41,12 +41,14 @@ class DataStoreSettingsStore private constructor(private val dataStore: DataStor
 
 /**
  * Defaults are written out, so the file shows every setting; unknown keys, from a newer version that was rolled back,
- * are ignored.
+ * are ignored. A value it does not know, such as a text size that was removed, reads as that setting's default, so the
+ * other settings are kept.
  */
 private object SettingsSerializer : Serializer<ReaderSettings> {
     private val json = Json {
         encodeDefaults = true
         ignoreUnknownKeys = true
+        coerceInputValues = true
     }
 
     override val defaultValue = ReaderSettings()

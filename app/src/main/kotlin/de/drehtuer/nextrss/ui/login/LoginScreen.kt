@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -145,11 +144,13 @@ private fun ColumnScope.WaitingForBrowser(state: LoginState.WaitingForBrowser, o
         FilledButton(R.string.login_check_again) { onEvent(LoginEvent.CheckAgain) }
         OutlinedButton(
             onClick = { onEvent(LoginEvent.ReopenBrowser) },
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
             Text(stringResource(R.string.login_reopen_browser))
         }
-        TextButton(onClick = { onEvent(LoginEvent.StartOver) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+        TextButton(onClick = {
+            onEvent(LoginEvent.StartOver)
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(stringResource(R.string.login_start_over))
         }
     }
@@ -175,7 +176,7 @@ private fun ColumnScope.Buttons(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun FilledButton(text: Int, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(stringResource(text)) }
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(text)) }
 }
 
 @Composable

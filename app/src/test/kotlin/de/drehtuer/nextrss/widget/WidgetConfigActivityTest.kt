@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -30,6 +31,9 @@ import de.drehtuer.nextrss.domain.entry.TestData.feed
 import de.drehtuer.nextrss.domain.entry.TestData.folder
 import de.drehtuer.nextrss.domain.entry.TestData.item
 import de.drehtuer.nextrss.domain.settings.ReaderSettings
+import de.drehtuer.nextrss.domain.settings.UiTextSize
+import de.drehtuer.nextrss.ui.fontSize
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -199,5 +203,22 @@ class WidgetConfigActivityTest {
     fun `without a widget id the activity finishes without a result`() {
         launch(appWidgetId = null)
         assertEquals(Activity.RESULT_CANCELED, requireNotNull(scenario).result.resultCode)
+    }
+
+    @Test
+    fun `nothing is shown before the text size is read, then the app in that size (App restarted)`() {
+        app.settings.settings.value = ReaderSettings(appTextSize = UiTextSize.P130)
+        val gate = CompletableDeferred<Unit>().also { app.gatedSettings.gate = it }
+        launch()
+        awaitValue(container.account.state) { it == AccountState.LoggedOut }
+        compose.waitForIdle()
+        compose.onNodeWithText(string(R.string.widget_config_title)).assertDoesNotExist()
+
+        gate.complete(Unit)
+
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasText(string(R.string.widget_config_title))).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(18f * 1.3f, compose.onNodeWithText(string(R.string.widget_config_title)).fontSize().value, 0.01f)
     }
 }

@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -20,6 +22,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.drehtuer.nextrss.domain.settings.SettingsStore
+import de.drehtuer.nextrss.domain.settings.UiTextSize
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /*
  * The Cloudsync design system (https://claude.ai/artifact/X3aFsDXLL1qTFopup2nsA4), shared with NextAlarm and
@@ -159,6 +166,48 @@ val NextRssTypography: Typography = Typography().run {
     )
 }
 
+/**
+ * All styles, the ones with Material 3's baseline included, with [factor] times their font size, line height and
+ * letter spacing (app-settings "App text size").
+ */
+fun Typography.scaled(factor: Float): Typography {
+    if (factor == 1f) return this
+    fun TextStyle.scaled() =
+        copy(fontSize = fontSize * factor, lineHeight = lineHeight * factor, letterSpacing = letterSpacing * factor)
+    return copy(
+        displayLarge = displayLarge.scaled(),
+        displayMedium = displayMedium.scaled(),
+        displaySmall = displaySmall.scaled(),
+        headlineLarge = headlineLarge.scaled(),
+        headlineMedium = headlineMedium.scaled(),
+        headlineSmall = headlineSmall.scaled(),
+        titleLarge = titleLarge.scaled(),
+        titleMedium = titleMedium.scaled(),
+        titleSmall = titleSmall.scaled(),
+        bodyLarge = bodyLarge.scaled(),
+        bodyMedium = bodyMedium.scaled(),
+        bodySmall = bodySmall.scaled(),
+        labelLarge = labelLarge.scaled(),
+        labelMedium = labelMedium.scaled(),
+        labelSmall = labelSmall.scaled(),
+        displayLargeEmphasized = displayLargeEmphasized.scaled(),
+        displayMediumEmphasized = displayMediumEmphasized.scaled(),
+        displaySmallEmphasized = displaySmallEmphasized.scaled(),
+        headlineLargeEmphasized = headlineLargeEmphasized.scaled(),
+        headlineMediumEmphasized = headlineMediumEmphasized.scaled(),
+        headlineSmallEmphasized = headlineSmallEmphasized.scaled(),
+        titleLargeEmphasized = titleLargeEmphasized.scaled(),
+        titleMediumEmphasized = titleMediumEmphasized.scaled(),
+        titleSmallEmphasized = titleSmallEmphasized.scaled(),
+        bodyLargeEmphasized = bodyLargeEmphasized.scaled(),
+        bodyMediumEmphasized = bodyMediumEmphasized.scaled(),
+        bodySmallEmphasized = bodySmallEmphasized.scaled(),
+        labelLargeEmphasized = labelLargeEmphasized.scaled(),
+        labelMediumEmphasized = labelMediumEmphasized.scaled(),
+        labelSmallEmphasized = labelSmallEmphasized.scaled(),
+    )
+}
+
 /** The reading styles of the entry body. Colours are applied where they are used. */
 object ReaderTypography {
     private val base = TextStyle(fontFamily = FontFamily.Default)
@@ -187,16 +236,35 @@ val NextRssShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-/** Cloudsync in light or dark, following the system. */
+/** Cloudsync in light or dark, following the system, with all text styles in [textSize]. */
 @Composable
-fun NextRssTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun NextRssTheme(textSize: UiTextSize, darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    val typography = remember(textSize) { NextRssTypography.scaled(textSize.factor) }
     CompositionLocalProvider(LocalSyncColors provides if (darkTheme) DarkSyncColors else LightSyncColors) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColors else LightColors,
-            typography = NextRssTypography,
+            typography = typography,
             shapes = NextRssShapes,
             content = content,
         )
+    }
+}
+
+/** Whether the rows of the entry list have less space in and between them (entry-list "Compact entry list"). */
+val LocalCompactRows = staticCompositionLocalOf { false }
+
+/**
+ * [NextRssTheme] in the app's stored text size and row spacing, for the activities. Nothing is shown for the moment
+ * it takes to read the [settings], so no screen appears in another size first (app-settings "Remembered text sizes").
+ */
+@Composable
+fun NextRssTheme(settings: SettingsStore, content: @Composable () -> Unit) {
+    val looks = remember(settings) {
+        settings.settings.map { it.appTextSize to it.compactList }.distinctUntilChanged()
+    }
+    val look by looks.collectAsStateWithLifecycle(null)
+    look?.let { (textSize, compactRows) ->
+        CompositionLocalProvider(LocalCompactRows provides compactRows) { NextRssTheme(textSize, content = content) }
     }
 }
 

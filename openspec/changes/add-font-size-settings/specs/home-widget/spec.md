@@ -20,3 +20,14 @@ Every widget SHALL show its text, including the header and the empty and logged-
 #### Scenario: New widget
 - **WHEN** the widget's text size is 115 % and the user places another widget
 - **THEN** the new widget has the text size 115 %
+
+### Requirement: Compact widget rows
+While "Compact widget" is on, the rows of every widget SHALL have less space in and between them, with the same content and text size. A change SHALL redraw all placed widgets at once.
+
+#### Scenario: Compact widget turned on
+- **WHEN** two widgets are placed and the user turns on "Compact widget"
+- **THEN** the rows of both widgets are lower and closer together, without a sync and without being opened
+
+#### Scenario: Compact entry list does not affect the widget
+- **WHEN** the user turns on "Compact entry list"
+- **THEN** the widgets' rows keep their spacing

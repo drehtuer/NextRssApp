@@ -4,10 +4,13 @@ import android.content.Context
 import androidx.glance.appwidget.testing.unit.assertHasRunCallbackClickAction
 import androidx.glance.appwidget.testing.unit.assertHasStartActivityClickAction
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
+import androidx.glance.testing.GlanceNodeMatcher
+import androidx.glance.testing.unit.MappedNode
 import androidx.glance.testing.unit.assertHasStartActivityClickAction
 import androidx.glance.testing.unit.hasContentDescription
 import androidx.glance.testing.unit.hasTestTag
 import androidx.glance.testing.unit.hasText
+import androidx.glance.text.EmittableText
 import androidx.test.core.app.ApplicationProvider
 import de.drehtuer.nextrss.R
 import de.drehtuer.nextrss.domain.entry.EntryList
@@ -15,9 +18,11 @@ import de.drehtuer.nextrss.domain.entry.EntrySource
 import de.drehtuer.nextrss.domain.entry.EntrySummary
 import de.drehtuer.nextrss.domain.entry.ListTitle
 import de.drehtuer.nextrss.domain.entry.StateFilter
+import de.drehtuer.nextrss.domain.settings.UiTextSize
 import de.drehtuer.nextrss.domain.widget.WidgetState
 import de.drehtuer.nextrss.ui.EntryIntents
 import de.drehtuer.nextrss.ui.MainActivity
+import kotlin.math.abs
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -44,11 +49,18 @@ class WidgetContentTest {
 
     private fun test(
         state: WidgetState,
+        textSize: UiTextSize = UiTextSize.P100,
         checks: androidx.glance.appwidget.testing.unit.GlanceAppWidgetUnitTest.() -> Unit,
     ) = runGlanceAppWidgetUnitTest {
         setContext(context)
-        provideComposable { WidgetContent(state) }
+        provideComposable { WidgetContent(state, WidgetLook(textSize)) }
         checks()
+    }
+
+    /** The text node [text] in the font size [sp]. */
+    private fun hasTextSize(text: String, sp: Float) = GlanceNodeMatcher<MappedNode>("'$text' in $sp sp") { node ->
+        val emittable = node.value.emittable as? EmittableText
+        emittable?.text == text && abs(sp - (emittable.style?.fontSize?.value ?: 0f)) < 0.01f
     }
 
     @Test
@@ -66,6 +78,18 @@ class WidgetContentTest {
     @Test
     fun `the entries are in a scrolling list (More entries than fit)`() = test(shown(entries)) {
         onNode(hasTestTag(WidgetTags.LIST)).assertExists()
+    }
+
+    @Test
+    fun `the texts of a row are 30 percent larger at 130 percent (Larger widget text)`() {
+        test(shown(entries)) {
+            onNode(hasTextSize("Episode 42", 14f)).assertExists()
+            onNode(hasTextSize("Example Comic", 12f)).assertExists()
+        }
+        test(shown(entries), UiTextSize.P130) {
+            onNode(hasTextSize("Episode 42", 14f * 1.3f)).assertExists()
+            onNode(hasTextSize("Example Comic", 12f * 1.3f)).assertExists()
+        }
     }
 
     @Test

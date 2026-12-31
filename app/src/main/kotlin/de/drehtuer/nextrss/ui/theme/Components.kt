@@ -24,16 +24,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import de.drehtuer.nextrss.R
 
 /*
  * The components the screens share, styled as the design handoff's "Components" table specifies.
  */
 
-/** 64 dp, [surface][androidx.compose.material3.ColorScheme.surface]; switches to surfaceContainer when content scrolls under it. */
+/**
+ * [topBarHeight] high with a title of one line, [surface][androidx.compose.material3.ColorScheme.surface]; switches to
+ * surfaceContainer when content scrolls under it.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NextRssTopBar(
@@ -44,10 +51,17 @@ fun NextRssTopBar(
 ) {
     val colors = MaterialTheme.colorScheme
     TopAppBar(
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+        title = {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
         navigationIcon = navigationIcon,
         actions = actions,
-        expandedHeight = TopBarHeight,
+        expandedHeight = topBarHeight(),
         scrollBehavior = scrollBehavior,
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = colors.surface,
@@ -76,16 +90,55 @@ enum class BannerStyle { OFFLINE, ERROR, INFO }
 fun Banner(style: BannerStyle, text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     val sync = SyncColors.current
     val colors = MaterialTheme.colorScheme
-    data class Look(val background: Color, @param:DrawableRes val icon: Int, val iconTint: Color, val text: Color, val tag: String)
+    data class Look(
+        val background: Color,
+        @param:DrawableRes val icon: Int,
+        val iconTint: Color,
+        val text: Color,
+        val tag: String,
+    )
     val look = when (style) {
-        BannerStyle.OFFLINE -> Look(sync.offlineContainer, R.drawable.ic_cloud_off, sync.offline, colors.onSurface, BannerTags.OFFLINE)
-        BannerStyle.ERROR -> Look(sync.errorContainer, R.drawable.ic_sync_problem, sync.errorIcon, sync.onErrorContainer, BannerTags.ERROR)
-        BannerStyle.INFO -> Look(colors.surfaceContainer, R.drawable.ic_info, colors.onSurfaceVariant, colors.onSurface, BannerTags.INFO)
+        BannerStyle.OFFLINE -> Look(
+            sync.offlineContainer,
+            R.drawable.ic_cloud_off,
+            sync.offline,
+            colors.onSurface,
+            BannerTags.OFFLINE,
+        )
+        BannerStyle.ERROR -> Look(
+            sync.errorContainer,
+            R.drawable.ic_sync_problem,
+            sync.errorIcon,
+            sync.onErrorContainer,
+            BannerTags.ERROR,
+        )
+        BannerStyle.INFO -> Look(
+            colors.surfaceContainer,
+            R.drawable.ic_info,
+            colors.onSurfaceVariant,
+            colors.onSurface,
+            BannerTags.INFO,
+        )
     }
-    Surface(color = look.background, contentColor = look.text, shape = MaterialTheme.shapes.medium, modifier = modifier.fillMaxWidth().testTag(look.tag)) {
+    Surface(
+        color = look.background,
+        contentColor = look.text,
+        shape = MaterialTheme.shapes.medium,
+        modifier = modifier.fillMaxWidth().testTag(look.tag),
+    ) {
         // With an action the row keeps its 48 dp button inside: less padding around it, as in the handoff's mock-up.
-        val padding = if (action == null) PaddingValues(horizontal = 16.dp, vertical = 12.dp) else PaddingValues(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
-        Row(Modifier.padding(padding), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val padding = if (action ==
+            null
+        ) {
+            PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+        } else {
+            PaddingValues(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
+        }
+        Row(
+            Modifier.padding(padding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Icon(painterResource(look.icon), contentDescription = null, tint = look.iconTint)
             Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             action?.invoke()
@@ -121,7 +174,11 @@ fun SectionLabel(text: String) {
 /** The divider between list rows, inset on the left. */
 @Composable
 fun InsetDivider() {
-    HorizontalDivider(Modifier.padding(start = ScreenPadding), thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+    HorizontalDivider(
+        Modifier.padding(start = ScreenPadding),
+        thickness = 1.dp,
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
 }
 
 /** The divider between settings sections, inset on both sides. */
@@ -136,7 +193,12 @@ fun SectionDivider() {
 
 /** A settings row: [headline] with an optional [value] below it and an optional [trailing] icon. */
 @Composable
-fun SettingsRow(headline: String, modifier: Modifier = Modifier, value: String? = null, @DrawableRes trailing: Int? = null) {
+fun SettingsRow(
+    headline: String,
+    modifier: Modifier = Modifier,
+    value: String? = null,
+    @DrawableRes trailing: Int? = null,
+) {
     Row(
         modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = ScreenPadding, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -144,11 +206,30 @@ fun SettingsRow(headline: String, modifier: Modifier = Modifier, value: String? 
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(headline, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            value?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            value?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-        trailing?.let { Icon(painterResource(it), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        trailing?.let {
+            Icon(painterResource(it), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
-/** The height of [NextRssTopBar] below the status bar. */
-val TopBarHeight = 64.dp
+/** The height of [NextRssTopBar] below the status bar: 64 dp, or more when its title needs it. */
+@Composable
+fun topBarHeight(): Dp {
+    val title = MaterialTheme.typography.titleLarge
+    // Text keeps the ratio of line height to font size when the system scales large fonts less than small ones.
+    val line = with(LocalDensity.current) { title.fontSize.toDp() } * (title.lineHeight.value / title.fontSize.value)
+    return max(TopBarMinHeight, line + TopBarTextPadding * 2)
+}
+
+private val TopBarMinHeight = 64.dp
+
+/** The least space above and below the title. */
+private val TopBarTextPadding = 8.dp

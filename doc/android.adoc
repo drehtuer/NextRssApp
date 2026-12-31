@@ -110,8 +110,12 @@ WorkManager and a clock.
 
 | `allWidgets`
 | `Flow<AllWidgets>`
-| `settings.widgetLists` and, for every list a widget shows (`shownWidgetLists()`), its `WidgetState`; changes whenever
-one widget's content changes
+| `settings.widgetLists`, for every list a widget shows (`shownWidgetLists()`) its `WidgetState`, and
+the `WidgetLook`; changes whenever one widget's content or the look changes
+
+| `widgetLook`
+| `Flow<WidgetLook>`
+| `settings.widgetTextSize` and `settings.compactWidget`, the text size and row spacing of all widgets
 |===
 
 Functions:
@@ -259,8 +263,9 @@ same file is only possible after the first one's scope has completed, not merely
 
 == Settings storage
 
-The reader's remembered choices, `ReaderSettings` of `:domain` (the app's list, immersive mode and each widget's list),
-are stored in one JSON file by `DataStoreSettingsStore`, which implements `SettingsStore`.
+The reader's remembered choices, `ReaderSettings` of `:domain` (the app's list, immersive mode, each widget's list,
+and the text sizes and row spacing of the app and the widget), are stored in one JSON file by `DataStoreSettingsStore`,
+which implements `SettingsStore`.
 
 |===
 | Part | Implementation
@@ -271,16 +276,18 @@ are stored in one JSON file by `DataStoreSettingsStore`, which implements `Setti
 
 | Content
 | `ReaderSettings` as JSON (kotlinx.serialization), every setting written out, for example
-`{"appList":{"state":"STARRED","source":{"type":"folder","folderId":5}},"immersive":false,"widgetLists":{"7":{"state":"UNREAD","source":{"type":"all"}}}}`
+`{"appList":{"state":"STARRED","source":{"type":"folder","folderId":5}},"immersive":false,"widgetLists":{"7":{"state":"UNREAD","source":{"type":"all"}}},"appTextSize":"P100","widgetTextSize":"P115","compactList":false,"compactWidget":true}`
 
 | Encryption
 | none; the file holds no secrets
 |===
 
-* While the file does not exist, `settings` emits the defaults: all unread, immersive mode off, no widget lists. That
-is the MVP's behaviour, so the first start after the update needs no migration.
-* Keys the app does not know, from a newer version that was rolled back, are ignored. A file that cannot be read is
-replaced by the defaults.
+* While the file does not exist, `settings` emits the defaults: all unread, immersive mode off, no widget lists,
+text at 100 %, normal rows. That is the MVP's behaviour, so the first start after an update needs no migration. The same holds for a
+single key that is missing.
+* Keys the app does not know, from a newer version that was rolled back, are ignored. A value it does
+not know, such as a text size step that was removed, reads as the default of that setting and keeps the others
+(`coerceInputValues`). A file that cannot be read is replaced by the defaults.
 * `update(transform)` is atomic: DataStore runs the transforms one after the other.
 * As with the credentials, only one store may exist per file in a process.
 * `DataStoreSettingsStoreTest` covers the defaults, the round trips of every setting across a restart, the removal of
@@ -378,7 +385,9 @@ to the session, which marks it read
 | `SettingsRoute`
 | `SettingsScreen`
 | `SettingsViewModel`
-| shows the account, runs `Logout`, holds the dialog
+| shows the account, runs `Logout`, holds the dialog; shows the text sizes and stores a step in `settings.appTextSize` or
+`settings.widgetTextSize`, and the row
+spacing in `settings.compactList` or `settings.compactWidget`
 
 | `LicensesRoute`
 | `LicensesScreen`
@@ -458,7 +467,7 @@ nothing happens.
 before the pages are shown, and stores the preference when the toggle changes it. The toggle is the "Immersive
 reading" item of the overflow menu, checked while it is on. In `HIDDEN` the top bar is left out and the system bars
 are hidden; in `SHOWN` the top bar is drawn over the content, so the text does not move when it comes and goes.
-While immersive, the content starts a top bar's height (`TopBarHeight`) lower, so the bar shown after a tap leaves the
+While immersive, the content starts a top bar's height (`topBarHeight()`) lower, so the bar shown after a tap leaves the
 feed name and the title clear; the space scrolls away with the content. Without the top bar the content keeps clear
 of the camera cutout (`WindowInsets.displayCutout`), and the side margins stay.
 * `SystemBarsEffect` maps `ImmersiveState.controlsVisible` onto the window's `WindowInsetsControllerCompat`: `show` or
@@ -513,6 +522,14 @@ the entry from the default list. A list link without a readable list, and any ot
 `onNewIntent`, and hands it to `NextRssNavigation` as a `StateFlow<DeepLink?>`. While the account is logged out, the
 login stays and the link is dropped.
 
+=== Settings
+
+The sections are "Account", "Text size", "Row spacing" and "About". "Text size" has a row for the app and one for the widget: the size
+in percent between a − and a + button of 48 dp, whose content descriptions name the setting ("Larger app text"). A
+button without a next step is disabled. The percent is a polite live region, so TalkBack reads the new value. The screen
+follows the app's text size at once and is therefore its own preview. "Row spacing" has a
+switch for the entry list and one for the widget. The texts of the logout dialogs scroll when they do not fit.
+
 === Licenses
 
 The GPLv3 text is the repository's `LICENSE`, copied into the app's assets at build time by the Gradle task
@@ -526,8 +543,9 @@ A Glance app widget (`NextRssWidget`, receiver `NextRssWidgetReceiver`). Every p
 see xref:architecture.adoc#widget[Widget] for the decisions behind them.
 
 * `provideGlance(context, id)` turns the `GlanceId` into the `appWidgetId` (`GlanceAppWidgetManager.getAppWidgetId`)
-and collects `container.widgetState(appWidgetId)`. It provides its content only once the state is no longer `Loading`:
-until then the launcher keeps what the widget showed, so a refresh does not blank the list. The layout per
+and collects `container.widgetState(appWidgetId)` and `container.widgetLook`. It provides its content only once the
+state is no longer `Loading` and the look is read: until then the launcher keeps what the widget showed, so a refresh
+does not blank the list. The layout per
 xref:architecture.adoc#widget[widget state] is the composable `WidgetContent`.
 * Header: the list's source ("All feeds", a folder or a feed) above its state filter ("Unread" or "Starred"), whose tap
 opens the widget's list in the app (`EntryIntents.showList`); while logged out the app name, which opens just the app.
@@ -537,8 +555,14 @@ refresh button. The button's `RefreshAction` requests the unique sync.
 `EntryIntents.open(context, itemId, list)` with the widget's list.
 * An empty list says "Nothing unread" or "Nothing starred", after its filter; the refresh button stays.
 * Without an account, the whole area below the header says so and opens the app, which shows the login.
+* Text size: `WidgetContent(state, look)` takes every font size from its helper `scaled(sp)`, so all widgets show
+their texts of 16, 14 and 12 sp in `settings.widgetTextSize`. The header is 48 dp high, the height of its refresh button
+or progress box, or of a spacer in the states without one, and grows when its two lines need more.
+* Row spacing: normally a row has 10 dp above and below its texts, 2 dp between title and feed, and 4 dp to the next
+row; with `settings.compactWidget` 6, 0 and 2 dp.
 * Redraws: `WidgetUpdates.run` in `NextRssApplication` calls `updateAll()` whenever `allWidgets` changes: after a sync,
-after an entry was read, marked unread, starred or unstarred, after a widget's list was chosen, and after logout. Each
+after an entry was read, marked unread, starred or unstarred, after a widget's list was chosen, after the widgets' text
+size or row spacing was changed, and after logout. The app's own text size and row spacing redraw nothing. Each
 instance then recomputes its own list. There is no update period (`updatePeriodMillis="0"`).
 * Removing a widget: `NextRssWidgetReceiver.onDeleted` has `configureWidget.removed(ids)` forget the lists of the
 removed instances (`ReaderSettings.withoutWidget`), then lets Glance clean up its own state.
@@ -608,6 +632,14 @@ NextGallery. Where this section and the handoff disagree, the code was changed o
 | `ui/theme/Theme.kt`
 | `NextRssTheme` follows the system's light or dark mode with the fixed `LightColors`/`DarkColors`; the wallpaper's colours are not used. `NextRssTypography` (Roboto), `NextRssShapes` (4/8/12/28 dp).
 
+| App text size
+| `Typography.scaled(factor)`
+| `NextRssTheme(textSize)` multiplies font size, line height and letter spacing of all styles by the `UiTextSize`. The activities use `NextRssTheme(settings)`, which shows nothing until the stored size is read.
+
+| Row spacing
+| `LocalCompactRows`
+| Whether the entry list's rows are compact: at least 48 instead of 72 dp high, 4 instead of 12 dp above and below, and no gap between title and feed. `NextRssTheme(settings)` provides it with the text size.
+
 | Sync colours
 | `SyncColors`, `LocalSyncColors`
 | Cloudsync's `sync-*` tokens, which Material 3 has no roles for. `errorIcon` is the icon on the error banner.
@@ -622,7 +654,7 @@ NextGallery. Where this section and the handoff disagree, the code was changed o
 
 | Shared components
 | `ui/theme/Components.kt`
-| Top bar (switches to `surfaceContainer` when content scrolls under it), banner, progress row, settings section label, row and dividers.
+| Top bar (one line of title; `topBarHeight()` is 64 dp, or more when the title needs it; switches to `surfaceContainer` when content scrolls under it), banner, progress row, settings section label, row and dividers.
 
 | Icons
 | `res/drawable/ic_*.xml`
@@ -636,6 +668,11 @@ NextGallery. Where this section and the handoff disagree, the code was changed o
 | `NextRssWidget.kt`, `res/layout/widget_preview.xml`, `res/drawable(-night)-nodpi/widget_preview_image.png`
 | `GlanceTheme` with the same colour schemes; rows in `surfaceContainer`. The <<widget-preview,picker preview>> takes its colours from `res/values(-night)/colors.xml`.
 |===
+
+Text styles come from `MaterialTheme.typography` only; a screen never sets an `sp` value of its own, or it would not
+follow the app's text size. The exception is the article in the entry view: `Content` in `EntryPage.kt` puts the unscaled
+`NextRssTypography` around its header and body, and the body uses `ReaderTypography`. Heights that hold text are minimum
+heights, so that they grow with it.
 
 Banners show sync and login problems:
 
