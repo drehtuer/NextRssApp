@@ -33,6 +33,16 @@ A release is built, signed and published by `.github/workflows/release.yml` when
 (`versionName` in `app/build.gradle.kts`, such as `v0.1.0`) is pushed. It fails before it publishes anything if the
 APK is not signed with the release key.
 
+The version in the app has no prefix (`0.8.1`), the tag has a `v` in front of it (`v0.8.1`). To release:
+
+. Set `versionName` to the new version and increase `versionCode` by one in `app/build.gradle.kts`, and merge that into
+`main`.
+. Tag that commit and push the tag: `git tag v0.8.1 && git push origin v0.8.1`.
+
+The workflow fails if the tag and `versionName` differ, and it does not run at all for a tag without the `v`. It creates
+the GitHub release itself, so do not create one by hand. A pushed `v*` tag cannot be moved or deleted: if the version was
+wrong, release the next one.
+
 The key is shared by all apps. It is kept in https://github.com/drehtuer/ansible-github[ansible-github], which also
 stores it in this repository's Actions secrets; its README has the details under "Android signing keys". To build a
 signed release locally, put the keystore from there into `release.p12`, which Git ignores. `read` asks for its password
